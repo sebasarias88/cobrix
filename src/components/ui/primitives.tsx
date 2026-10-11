@@ -1,0 +1,244 @@
+"use client";
+
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Loader2 } from "lucide-react";
+import { cn, initials } from "@/lib/format";
+
+// ---------- Button ----------
+
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
+type ButtonSize = "sm" | "md" | "lg" | "xl";
+
+const VARIANTS: Record<ButtonVariant, string> = {
+  primary: "bg-jade text-on-jade hover:bg-jade-strong shadow-sm",
+  secondary: "bg-surface-2 text-text hover:bg-line",
+  ghost: "text-muted hover:text-text hover:bg-surface-2",
+  danger: "bg-coral text-white hover:opacity-90",
+  outline: "border border-line text-text hover:bg-surface-2",
+};
+const SIZES: Record<ButtonSize, string> = {
+  sm: "h-8 px-3 text-sm gap-1.5 rounded-lg",
+  md: "h-10 px-4 text-sm gap-2 rounded-xl",
+  lg: "h-12 px-5 text-base gap-2 rounded-xl",
+  xl: "h-14 px-6 text-base gap-2.5 rounded-2xl",
+};
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  loading?: boolean;
+  icon?: ReactNode;
+}
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "primary", size = "md", loading, icon, className, children, disabled, ...props },
+  ref,
+) {
+  return (
+    <button
+      ref={ref}
+      className={cn(
+        "inline-flex items-center justify-center font-semibold whitespace-nowrap transition-colors active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none",
+        VARIANTS[variant],
+        SIZES[size],
+        className,
+      )}
+      disabled={disabled || loading}
+      {...props}
+    >
+      {loading ? <Loader2 className="size-4 animate-spin" /> : icon}
+      {children}
+    </button>
+  );
+});
+
+export function IconButton({ className, label, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button
+      aria-label={label}
+      title={label}
+      className={cn("inline-flex size-10 items-center justify-center rounded-xl text-muted transition-colors hover:bg-surface-2 hover:text-text active:scale-95", className)}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+// ---------- Card ----------
+
+export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn("min-w-0 rounded-2xl border border-line bg-surface", className)} {...props} />;
+}
+
+export function CardHeader({ title, action, subtitle, className }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex items-start justify-between gap-3 px-4 pt-4 sm:px-5", className)}>
+      <div className="min-w-0">
+        <h2 className="font-display text-base font-semibold">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+// ---------- Badge ----------
+
+export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+
+const TONES: Record<Tone, string> = {
+  success: "bg-jade-soft text-jade-strong",
+  warning: "bg-brass-soft text-brass",
+  danger: "bg-coral-soft text-coral",
+  info: "bg-sky-soft text-sky",
+  neutral: "bg-surface-2 text-muted",
+};
+
+export function Badge({ tone = "neutral", className, children, dot }: { tone?: Tone; className?: string; children: ReactNode; dot?: boolean }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", TONES[tone], className)}>
+      {dot && <span className="size-1.5 rounded-full bg-current" />}
+      {children}
+    </span>
+  );
+}
+
+export const toneText: Record<Tone, string> = {
+  success: "text-jade",
+  warning: "text-brass",
+  danger: "text-coral",
+  info: "text-sky",
+  neutral: "text-muted",
+};
+
+export const toneBg: Record<Tone, string> = {
+  success: "bg-jade",
+  warning: "bg-brass",
+  danger: "bg-coral",
+  info: "bg-sky",
+  neutral: "bg-faint",
+};
+
+// ---------- Form ----------
+
+export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string | null; children: ReactNode; className?: string }) {
+  return (
+    <label className={cn("block", className)}>
+      <span className="mb-1.5 block text-sm font-medium text-muted">{label}</span>
+      {children}
+      {error ? <span className="mt-1 block text-xs text-coral">{error}</span> : hint ? <span className="mt-1 block text-xs text-faint">{hint}</span> : null}
+    </label>
+  );
+}
+
+const inputBase =
+  "w-full rounded-xl border border-line bg-surface px-3.5 text-base text-text placeholder:text-faint transition-colors focus:border-jade focus:outline-none focus:ring-2 focus:ring-jade/20 disabled:opacity-60";
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
+  return <input ref={ref} className={cn(inputBase, "h-12", className)} {...props} />;
+});
+
+export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={cn(inputBase, "min-h-20 py-3", className)} {...props} />;
+}
+
+export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <select className={cn(inputBase, "h-12 appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2393a4b5' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...props}>
+      {children}
+    </select>
+  );
+}
+
+export function Switch({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)} className="flex w-full items-center justify-between gap-4 py-2 text-left">
+      <span>
+        <span className="block text-sm font-medium">{label}</span>
+        {description && <span className="block text-xs text-muted">{description}</span>}
+      </span>
+      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", checked ? "bg-jade" : "bg-line")}>
+        <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow transition-all", checked ? "left-6" : "left-1")} />
+      </span>
+    </button>
+  );
+}
+
+// ---------- Segmented control ----------
+
+export function Segmented<T extends string>({ value, onChange, options, className, size = "md" }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string; size?: "sm" | "md" }) {
+  return (
+    <div className={cn("no-scrollbar inline-flex max-w-full min-w-0 overflow-x-auto rounded-xl bg-surface-2 p-1", className)}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "shrink-0 rounded-lg font-semibold transition-colors",
+            size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm",
+            value === o.value ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Misc ----------
+
+export function Avatar({ name, color, size = "md", className }: { name: string; color?: string; size?: "sm" | "md" | "lg"; className?: string }) {
+  const s = size === "lg" ? "size-14 text-lg" : size === "sm" ? "size-8 text-xs" : "size-10 text-sm";
+  return (
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-full font-bold", s, !color && "bg-surface-2 text-muted", className)}
+      style={color ? { backgroundColor: `${color}26`, color } : undefined}
+    >
+      {initials(name)}
+    </span>
+  );
+}
+
+export function Progress({ value, tone = "success", className }: { value: number; tone?: Tone; className?: string }) {
+  return (
+    <div className={cn("h-2 overflow-hidden rounded-full bg-surface-2", className)}>
+      <div className={cn("h-full rounded-full transition-[width] duration-500", toneBg[tone])} style={{ width: `${Math.max(0, Math.min(100, value * 100))}%` }} />
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, description, action }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+      {icon && <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-surface-2 text-muted">{icon}</div>}
+      <p className="font-display text-lg font-semibold">{title}</p>
+      {description && <p className="mt-1 max-w-sm text-sm text-muted">{description}</p>}
+      {action && <div className="mt-5">{action}</div>}
+    </div>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: ReactNode }) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        {back}
+        <h1 className="font-display text-2xl font-bold sm:text-3xl">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+export function KeyValue({ label, value, className }: { label: ReactNode; value: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex items-center justify-between gap-3 py-2 text-sm", className)}>
+      <span className="text-muted">{label}</span>
+      <span className="text-right font-semibold">{value}</span>
+    </div>
+  );
+}

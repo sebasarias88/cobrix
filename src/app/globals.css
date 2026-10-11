@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+  Cobrix tokens
+  Ink: deep navy night used by collectors at dawn and dusk.
+  Jade: money that moved (collected, on time). Brass: attention. Coral: overdue.
+*/
+:root {
+  --bg: #f3f6f8;
+  --surface: #ffffff;
+  --surface-2: #eaf0f3;
+  --line: #d7e0e6;
+  --text: #0d1b2a;
+  --muted: #5b6b7a;
+  --faint: #8a98a5;
+  --jade: #0f9f83;
+  --jade-strong: #0b8770;
+  --jade-soft: #d6f3ec;
+  --brass: #b7791f;
+  --brass-soft: #fbefd9;
+  --coral: #d9493a;
+  --coral-soft: #fbe2df;
+  --sky: #2f74c0;
+  --sky-soft: #dde9f7;
+  --on-jade: #ffffff;
+  --shadow: 0 1px 2px rgb(13 27 42 / 0.06), 0 8px 24px -12px rgb(13 27 42 / 0.18);
+}
+
+[data-theme="dark"] {
+  --bg: #0b1622;
+  --surface: #112131;
+  --surface-2: #17293b;
+  --line: #213750;
+  --text: #e6edf3;
+  --muted: #93a4b5;
+  --faint: #66798c;
+  --jade: #2ec4a6;
+  --jade-strong: #4fd8bc;
+  --jade-soft: #123a3a;
+  --brass: #f0b54a;
+  --brass-soft: #3a3020;
+  --coral: #f2705f;
+  --coral-soft: #3d2228;
+  --sky: #6aa8f0;
+  --sky-soft: #19304a;
+  --on-jade: #06201b;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-jade: var(--jade);
+  --color-jade-strong: var(--jade-strong);
+  --color-jade-soft: var(--jade-soft);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-coral: var(--coral);
+  --color-coral-soft: var(--coral-soft);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-on-jade: var(--on-jade);
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque Variable", "Manrope Variable", system-ui, sans-serif;
+  --shadow-card: var(--shadow);
+}
+
+html {
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
+}
+
+.amount {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--jade);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 0px);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Leaflet in dark mode: soften tiles so pins stay legible */
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(185deg) brightness(0.85) contrast(0.9) saturate(0.6);
+}
+.leaflet-container {
+  background: var(--surface-2);
+  font-family: var(--font-sans);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--text);
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.8); opacity: 0.7; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.pulse-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: pulse-ring 1.8s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+}
+
+/* Grid items never force horizontal overflow on phones (scrollable chip rows, tables). */
+.grid > * {
+  min-width: 0;
+}

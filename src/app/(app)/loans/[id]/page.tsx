@@ -1,0 +1,332 @@
+"use client";
+
+import Link from "next/link";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Ban, FileDown, HandCoins, RefreshCcw, Link2 } from "lucide-react";
+import { useDb } from "@/lib/store/db";
+import { useCurrentUser, useData } from "@/lib/hooks";
+import { computeLoanState, FREQUENCY_LABEL, HEALTH_META, quoteLoan, type LoanTermsInput } from "@/lib/domain/loan-math";
+import { can } from "@/lib/domain/permissions";
+import { holidayOn } from "@/lib/domain/calendar";
+import { loanService } from "@/lib/services";
+import type { Payment } from "@/lib/domain/types";
+import { cn, day, fullName, money, pct } from "@/lib/format";
+import { Badge, Button, Card, CardHeader, EmptyState, KeyValue, Progress, Segmented } from "@/components/ui/primitives";
+import { ReasonDialog, Sheet, toast, toastError } from "@/components/ui/overlay";
+import { BackLink } from "@/components/ui/BackLink";
+import { PaymentList } from "@/features/loans/LoanBits";
+import { LoanTermsEditor, QuotePanel } from "@/features/loans/LoanTermsEditor";
+import { PaymentSheet, ReceiptSheet } from "@/features/collect/PaymentSheets";
+
+function LoanDetailInner() {
+  const { id } = useParams<{ id: string }>();
+  const params = useSearchParams();
+  const router = useRouter();
+  const { idx, today } = useData();
+  const org = useDb((s) => s.organization);
+  const user = useCurrentUser();
+  const [tab, setTab] = useState<"plan" | "payments">("plan");
+  const [payOpen, setPayOpen] = useState(false);
+  const [receipt, setReceipt] = useState<Payment | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  const loan = idx.loanById.get(id);
+  const state = loan ? idx.loanStates.get(loan.id) : undefined;
+  const client = loan ? idx.clientById.get(loan.clientId) : undefined;
+  const payments = useMemo(() => (loan ? idx.paymentsByLoan.get(loan.id) ?? [] : []), [idx, loan]);
+
+  useEffect(() => {
+    if (params.get("renew") === "1" && loan?.status === "active") setRenewOpen(true);
+  }, [params, loan?.status]);
+
+  const rows = useMemo(() => {
+    if (!loan || !state) return [];
+    let remaining = state.paid;
+    return loan.schedule.map((s) => {
+      const covered = Math.min(s.amount, remaining);
+      remaining -= covered;
+      const status = covered >= s.amount ? "paid" : covered > 0 ? "partial" : s.dueDate < today ? "overdue" : s.dueDate === today ? "today" : "upcoming";
+      return { ...s, covered, status };
+    });
+  }, [loan, state, today]);
+
+  if (!loan || !state || !client) return <EmptyState title="Préstamo no encontrado" action={<Link href="/loans"><Button>Ver préstamos</Button></Link>} />;
+
+  const meta = HEALTH_META[state.health];
+  const route = idx.routeById.get(loan.routeId);
+  const quote = quoteLoan({ ...loan });
+  const parent = loan.renewedFromId ? idx.loanById.get(loan.renewedFromId) : undefined;
+  const child = loan.renewedToId ? idx.loanById.get(loan.renewedToId) : undefined;
+
+  return (
+    <div>
+      <BackLink href={`/clients/${client.id}`} label={fullName(client)} />
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-2xl font-bold sm:text-3xl">Préstamo {loan.code}</h1>
+            <Badge tone={meta.tone} dot>{meta.label}</Badge>
+          </div>
+          <p className="mt-1 text-sm text-muted">
+            <Link href={`/clients/${client.id}`} className="font-semibold text-text hover:underline">{fullName(client)}</Link>, {route?.name}, desembolsado el {day(loan.startDate)}
+          </p>
+        </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          {loan.status === "active" && can(user, "payments.create") && (
+            <Button className="flex-1 sm:flex-none" icon={<HandCoins className="size-4" />} onClick={() => setPayOpen(true)}>Registrar pago</Button>
+          )}
+          {loan.status === "active" && can(user, "loans.create") && (
+            <Button variant="secondary" className="flex-1 sm:flex-none" icon={<RefreshCcw className="size-4" />} disabled={client.blocked} onClick={() => setRenewOpen(true)}>Renovar</Button>
+          )}
+          <Button
+            variant="secondary"
+            loading={pdfBusy}
+            icon={<FileDown className="size-4" />}
+            onClick={async () => {
+              setPdfBusy(true);
+              try {
+                const { downloadLoanPlanPdf } = await import("@/lib/export/pdf");
+                await downloadLoanPlanPdf({ org, client, loan, state, payments });
+              } catch (e) {
+                toastError(e);
+              } finally {
+                setPdfBusy(false);
+              }
+            }}
+          >
+            PDF
+          </Button>
+          {loan.status === "active" && can(user, "loans.cancel") && !payments.some((p) => !p.voided) && (
+            <Button variant="ghost" className="text-coral" icon={<Ban className="size-4" />} onClick={() => setCancelOpen(true)}>Anular</Button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-4">
+          <Card className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-sm text-muted">Saldo pendiente</p>
+                <p className="amount text-4xl font-bold">{money(state.balance)}</p>
+              </div>
+              <div className="text-right">
+                <p className="text-sm text-muted">Pagado</p>
+                <p className="amount text-2xl font-bold text-jade">{money(state.paid)}</p>
+              </div>
+            </div>
+            <Progress className="mt-4 h-2.5" value={state.progress} tone={state.health === "default" ? "danger" : state.health === "late" ? "warning" : "success"} />
+            <div className="mt-2 flex justify-between text-xs text-muted">
+              <span>{pct(state.progress * 100, 0)} pagado</span>
+              <span>{state.installmentsCovered} de {loan.installmentsCount} cuotas</span>
+            </div>
+            {state.overdueCount > 0 && loan.status === "active" && (
+              <div className={cn("mt-4 rounded-xl p-3 text-sm", state.health === "default" ? "bg-coral-soft text-coral" : "bg-brass-soft text-brass")}>
+                Debe <b>{money(state.arrears)}</b> en {state.overdueCount} {state.overdueCount === 1 ? "cuota vencida" : "cuotas vencidas"}, {state.daysLate} días de atraso.
+              </div>
+            )}
+          </Card>
+
+          <Segmented value={tab} onChange={setTab} options={[{ value: "plan", label: "Plan de pagos" }, { value: "payments", label: `Pagos ${payments.length}` }]} />
+
+          {tab === "plan" ? (
+            <Card className="overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-xs text-faint">
+                    <th className="px-4 py-2.5 font-semibold">#</th>
+                    <th className="py-2.5 font-semibold">Fecha</th>
+                    <th className="py-2.5 text-right font-semibold">Valor</th>
+                    <th className="px-4 py-2.5 text-right font-semibold">Estado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((r) => {
+                    const h = holidayOn(r.dueDate);
+                    return (
+                      <tr key={r.number} className={cn(r.status === "today" && "bg-jade-soft/40")}>
+                        <td className="px-4 py-2.5 text-muted">{r.number}</td>
+                        <td className="py-2.5">
+                          {day(r.dueDate, "EEE d MMM")}
+                          {h && <span className="ml-1 text-xs text-brass">festivo</span>}
+                        </td>
+                        <td className="amount py-2.5 text-right font-semibold">{money(r.amount)}</td>
+                        <td className="px-4 py-2.5 text-right">
+                          {r.status === "paid" && <Badge tone="success">Pagada</Badge>}
+                          {r.status === "partial" && <Badge tone="warning">Abono {money(r.covered)}</Badge>}
+                          {r.status === "overdue" && <Badge tone="danger">Vencida</Badge>}
+                          {r.status === "today" && <Badge tone="info">Hoy</Badge>}
+                          {r.status === "upcoming" && <span className="text-xs text-faint">Pendiente</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Card>
+          ) : (
+            <Card className="px-4 sm:px-5">
+              <PaymentList payments={payments} />
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader title="Condiciones" />
+            <div className="divide-y divide-line px-4 pb-2 sm:px-5">
+              <KeyValue label="Prestado" value={money(loan.principal)} />
+              {loan.disbursedAmount !== loan.principal && <KeyValue label="Entregado en efectivo" value={money(loan.disbursedAmount)} />}
+              <KeyValue label="Interés" value={`${loan.interestRate}% (${money(loan.totalAmount - loan.principal)})`} />
+              <KeyValue label="Total a pagar" value={money(loan.totalAmount)} />
+              <KeyValue label="Cuota" value={`${money(loan.installmentAmount)} ${FREQUENCY_LABEL[loan.frequency].toLowerCase()}`} />
+              <KeyValue label="Última cuota" value={day(loan.schedule.at(-1)?.dueDate ?? loan.startDate)} />
+              <KeyValue label="Domingos / festivos" value={`${loan.skipSundays ? "No cobra" : "Cobra"} / ${loan.skipHolidays ? "No cobra" : "Cobra"}`} />
+              {org.showUsuryCheck && <KeyValue label="Tasa efectiva" value={`${pct(quote.effectiveMonthlyRate)} mes`} />}
+              <KeyValue label="Creado por" value={idx.userById.get(loan.createdBy)?.name ?? ""} />
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="Rentabilidad" />
+            <div className="divide-y divide-line px-4 pb-2 sm:px-5">
+              <KeyValue label="Capital recuperado" value={money(state.capitalRecovered)} />
+              <KeyValue label="Interés ganado" value={<span className="text-jade">{money(state.interestEarned)}</span>} />
+              <KeyValue label="Capital en la calle" value={money(state.principalOutstanding)} />
+            </div>
+          </Card>
+          {(parent || child) && (
+            <Card className="space-y-2 p-4 sm:p-5">
+              {parent && (
+                <Link href={`/loans/${parent.id}`} className="flex items-center gap-2 text-sm font-semibold text-jade">
+                  <Link2 className="size-4" /> Renovación de {parent.code}
+                </Link>
+              )}
+              {child && (
+                <Link href={`/loans/${child.id}`} className="flex items-center gap-2 text-sm font-semibold text-jade">
+                  <Link2 className="size-4" /> Renovado en {child.code}
+                </Link>
+              )}
+            </Card>
+          )}
+          {loan.notes && <Card className="p-4 text-sm whitespace-pre-line text-muted">{loan.notes}</Card>}
+        </div>
+      </div>
+
+      <PaymentSheet loan={loan} open={payOpen} onClose={() => setPayOpen(false)} onDone={(p) => { setReceipt(p); setReceiptOpen(true); }} />
+      <ReceiptSheet payment={receipt} open={receiptOpen} onClose={() => setReceiptOpen(false)} />
+      <RenewSheet
+        open={renewOpen}
+        onClose={() => {
+          setRenewOpen(false);
+          if (params.get("renew")) router.replace(`/loans/${loan.id}`);
+        }}
+        loanId={loan.id}
+      />
+      <ReasonDialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        title={`Anular ${loan.code}`}
+        description="Úsalo si el préstamo se registró por error y no se entregó el dinero."
+        confirmLabel="Anular préstamo"
+        presets={["Registrado por error", "El cliente no recibió el dinero"]}
+        onConfirm={async (reason) => {
+          await loanService.cancel(loan.id, reason);
+          toast("Préstamo anulado", "info");
+        }}
+      />
+    </div>
+  );
+}
+
+function RenewSheet({ open, onClose, loanId }: { open: boolean; onClose: () => void; loanId: string }) {
+  const { idx, today } = useData();
+  const router = useRouter();
+  const loan = idx.loanById.get(loanId)!;
+  const payments = idx.paymentsByLoan.get(loanId) ?? [];
+  const balance = computeLoanState(loan, payments, today).balance;
+  const score = idx.scores.get(loan.clientId);
+  const suggested = Math.max(
+    Math.ceil((loan.principal + (score?.score === "green" ? 200_000 : 0)) / 50_000) * 50_000,
+    Math.ceil((balance + 100_000) / 50_000) * 50_000,
+  );
+  const [terms, setTerms] = useState<LoanTermsInput>(() => ({
+    principal: Math.max(suggested, balance),
+    interestRate: loan.interestRate,
+    frequency: loan.frequency,
+    installmentsCount: loan.installmentsCount,
+    startDate: today,
+    skipSundays: loan.skipSundays,
+    skipHolidays: loan.skipHolidays,
+  }));
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setTerms((t) => ({ ...t, principal: Math.max(suggested, balance), startDate: today }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const quote = useMemo(() => quoteLoan(terms), [terms]);
+  const cash = terms.principal - balance;
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={`Renovar ${loan.code}`}
+      description="El saldo pendiente se descuenta del nuevo préstamo y el préstamo actual queda cerrado."
+      footer={
+        <Button
+          size="xl"
+          className="w-full"
+          loading={busy}
+          disabled={terms.principal < balance}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const n = await loanService.renew(loan.id, terms);
+              toast(`Renovado como ${n.code}`);
+              onClose();
+              router.push(`/loans/${n.id}`);
+            } catch (e) {
+              toastError(e);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Renovar y entregar {money(Math.max(0, cash))}
+        </Button>
+      }
+    >
+      <div className="mb-4 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl bg-surface-2 p-2.5">
+          <p className="text-xs text-muted">Nuevo préstamo</p>
+          <p className="amount font-bold">{money(terms.principal)}</p>
+        </div>
+        <div className="rounded-xl bg-surface-2 p-2.5">
+          <p className="text-xs text-muted">Saldo que se cruza</p>
+          <p className="amount font-bold">{money(balance)}</p>
+        </div>
+        <div className="rounded-xl bg-jade-soft p-2.5">
+          <p className="text-xs text-jade-strong">Efectivo a entregar</p>
+          <p className="amount font-bold text-jade-strong">{money(Math.max(0, cash))}</p>
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <LoanTermsEditor terms={terms} onChange={setTerms} minPrincipal={balance} />
+        <QuotePanel quote={quote} principal={terms.principal} frequency={terms.frequency} />
+      </div>
+    </Sheet>
+  );
+}
+
+export default function LoanDetailPage() {
+  return (
+    <Suspense>
+      <LoanDetailInner />
+    </Suspense>
+  );
+}
