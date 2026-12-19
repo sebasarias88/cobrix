@@ -7,3 +7,4 @@ export * from "./cash";
 export * from "./routes";
 export * from "./settings";
 export * from "./notifications";
+export * from "./assets";

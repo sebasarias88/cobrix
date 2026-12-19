@@ -1,4 +1,5 @@
 import { useDb, emptyTables, SCHEMA_VERSION, type DbTables } from "../store/db";
+import { updateOrganization } from "../store/write";
 import { createSeed } from "../seed/seed";
 import type { Organization } from "../domain/types";
 import { audit, latency, ServiceError } from "./base";
@@ -6,13 +7,14 @@ import { audit, latency, ServiceError } from "./base";
 export const settingsService = {
   async updateOrganization(patch: Partial<Organization>) {
     await latency();
-    useDb.setState((s) => ({ organization: { ...s.organization, ...patch } }));
+    updateOrganization(patch);
     audit("settings.update", null, `Actualizó la configuración del negocio`);
   },
 };
 
 const TABLE_KEYS: (keyof DbTables)[] = [
-  "organization", "users", "routes", "clients", "loans", "payments", "visits", "expenses", "cashBases", "cashClosings", "audit", "counters",
+  "organization", "users", "routes", "clients", "loans", "payments", "visits", "expenses", "cashBases", "cashClosings", "audit",
+  "collaterals", "clientFiles", "capitalMovements", "counters",
 ];
 
 export const demoService = {
@@ -47,7 +49,10 @@ export const demoService = {
     if (parsed.app !== "cobrix") throw new ServiceError("El archivo no es un respaldo de Cobrix");
     const patch: Partial<DbTables> = {};
     for (const k of TABLE_KEYS) {
-      if (parsed[k] === undefined) throw new ServiceError(`Falta la sección "${k}" en el respaldo`);
+      if (parsed[k] === undefined) {
+        if (k === "collaterals" || k === "clientFiles" || k === "capitalMovements") parsed[k] = [];
+        else throw new ServiceError(`Falta la sección "${k}" en el respaldo`);
+      }
       (patch as Record<string, unknown>)[k] = parsed[k];
     }
     useDb.setState({ ...patch, readNotifications: [] });

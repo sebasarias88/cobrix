@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Bell, Calculator, HandCoins, LayoutDashboard, Menu, Plus, Receipt, UserPlus, Users, Wallet, Landmark, Moon, Sun, Repeat } from "lucide-react";
+import { Bell, Calculator, HandCoins, LayoutDashboard, Menu, Plus, Receipt, UserPlus, Users, Wallet, Landmark, Moon, Sun, SunMoon, Repeat } from "lucide-react";
 import { useCurrentUser, useNotifications } from "@/lib/hooks";
 import { useDb } from "@/lib/store/db";
 import { sessionService } from "@/lib/services";
@@ -16,6 +16,8 @@ import { navFor } from "./nav";
 import { RoleSwitcher } from "./RoleSwitcher";
 import { ExpenseSheet } from "@/features/cash/ExpenseSheet";
 import { showLocalNotification } from "@/lib/push";
+import { IS_DEMO } from "@/lib/config";
+import { SyncBadge } from "./SyncBadge";
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -129,9 +131,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Logo size="sm" />
           </Link>
           <div className="flex-1" />
-          <span className="hidden rounded-full border border-brass/40 px-2.5 py-1 text-xs font-semibold text-brass sm:inline">Modo demo</span>
-          <IconButton label={theme === "dark" ? "Usar tema claro" : "Usar tema oscuro"} onClick={() => sessionService.setTheme(theme === "dark" ? "light" : "dark")}>
-            {theme === "dark" ? <Sun className="size-5" /> : <Moon className="size-5" />}
+          {IS_DEMO ? (
+            <span className="hidden rounded-full border border-brass/40 px-2.5 py-1 text-xs font-semibold text-brass sm:inline">Modo demo</span>
+          ) : (
+            <SyncBadge />
+          )}
+          <IconButton
+            label={theme === "system" ? "Tema automático (toca para claro)" : theme === "light" ? "Tema claro (toca para oscuro)" : "Tema oscuro (toca para automático)"}
+            onClick={() => sessionService.setTheme(theme === "system" ? "light" : theme === "light" ? "dark" : "system")}
+          >
+            {theme === "system" ? <SunMoon className="size-5" /> : theme === "light" ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </IconButton>
           <Link href="/notifications" aria-label="Notificaciones" className="relative inline-flex size-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-text">
             <Bell className="size-5" />
@@ -141,39 +150,46 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             )}
           </Link>
-          <button onClick={() => setSwitchOpen(true)} className="lg:hidden" aria-label="Cambiar usuario">
+          <button onClick={() => setSwitchOpen(true)} className="lg:hidden" aria-label={IS_DEMO ? "Cambiar usuario" : "Mi cuenta"}>
             <Avatar name={user.name} color={user.avatarColor} size="sm" />
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-5 pb-28 lg:px-8 lg:pb-12">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 pt-5 pb-32 lg:px-8 lg:pb-12">{children}</main>
 
       {/* Mobile bottom navigation */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur-md lg:hidden">
-        <div className="mx-auto grid h-16 max-w-md grid-cols-5 items-center">
-          {bottom.map((item, i) =>
-            item ? (
+      <nav aria-label="Principal" className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 lg:hidden">
+        <div className="mx-auto grid h-[68px] max-w-md grid-cols-5 items-center rounded-[28px] border border-line bg-surface/95 px-1 shadow-card backdrop-blur-md">
+          {bottom.map((item, i) => {
+            if (!item) {
+              return (
+                <div key={`fab-${i}`} className="flex justify-center">
+                  <button
+                    onClick={() => setQuickOpen(true)}
+                    aria-label="Acciones rápidas"
+                    className="flex size-[52px] items-center justify-center rounded-full bg-lime text-on-lime shadow-md transition-transform active:scale-95"
+                  >
+                    <Plus className="size-6" strokeWidth={2.5} />
+                  </button>
+                </div>
+              );
+            }
+            const active = isActive(pathname, item.href);
+            return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={cn("flex flex-col items-center gap-1 text-[11px] font-semibold", isActive(pathname, item.href) ? "text-jade" : "text-faint")}
+                aria-current={active ? "page" : undefined}
+                className={cn("flex flex-col items-center gap-0.5 text-[11px] font-semibold", active ? "text-text" : "text-faint")}
               >
-                <item.icon className="size-[22px]" />
+                <span className={cn("flex h-8 w-12 items-center justify-center rounded-full transition-colors", active && "bg-text text-bg")}>
+                  <item.icon className="size-[20px]" />
+                </span>
                 {item.label}
               </Link>
-            ) : (
-              <div key={`fab-${i}`} className="flex justify-center">
-                <button
-                  onClick={() => setQuickOpen(true)}
-                  aria-label="Acciones rápidas"
-                  className="-mt-7 flex size-14 items-center justify-center rounded-2xl bg-jade text-on-jade shadow-lg shadow-jade/30 active:scale-95"
-                >
-                  <Plus className="size-7" strokeWidth={2.5} />
-                </button>
-              </div>
-            ),
-          )}
+            );
+          })}
         </div>
       </nav>
 
