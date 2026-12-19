@@ -292,7 +292,7 @@ function CollectionCard({
         <span
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold",
-            status === "paid" ? "bg-jade text-on-jade" : status === "partial" ? "bg-brass text-white" : status === "missed" ? "bg-coral-soft text-coral" : "bg-surface-2 text-muted",
+            status === "paid" ? "bg-lime text-on-lime" : status === "partial" ? "bg-brass text-white" : status === "missed" ? "bg-coral-soft text-coral" : "bg-surface-2 text-muted",
           )}
         >
           {status === "paid" ? <Check className="size-5" /> : position}

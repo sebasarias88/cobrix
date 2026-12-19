@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 import { cn, initials } from "@/lib/format";
 
@@ -10,7 +10,7 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 type ButtonSize = "sm" | "md" | "lg" | "xl";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-jade text-on-jade hover:bg-jade-strong shadow-sm",
+  primary: "bg-lime text-on-lime hover:bg-lime-strong shadow-sm",
   secondary: "bg-surface-2 text-text hover:bg-line",
   ghost: "text-muted hover:text-text hover:bg-surface-2",
   danger: "bg-coral text-white hover:opacity-90",
@@ -38,19 +38,34 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       className={cn(
-        "inline-flex items-center justify-center font-semibold whitespace-nowrap transition-colors active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none",
+        "relative inline-flex items-center justify-center font-semibold whitespace-nowrap transition-colors active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none",
+        // A button that is working looks complete (not faded like a disabled one) and keeps its size.
+        loading && "disabled:opacity-100",
         VARIANTS[variant],
         SIZES[size],
         className,
       )}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
-      {loading ? <Loader2 className="size-4 animate-spin" /> : icon}
-      {children}
+      {loading && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <Loader2 className="size-5 motion-safe:animate-spin" aria-hidden="true" />
+          <span className="sr-only">Cargando…</span>
+        </span>
+      )}
+      <span className={cn("inline-flex items-center justify-center gap-[inherit]", loading && "invisible")}>
+        {icon}
+        {children}
+      </span>
     </button>
   );
 });
+
+export function Spinner({ className }: { className?: string }) {
+  return <Loader2 className={cn("size-4 motion-safe:animate-spin", className)} aria-hidden="true" />;
+}
 
 export function IconButton({ className, label, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
@@ -143,13 +158,7 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return <textarea className={cn(inputBase, "min-h-20 py-3", className)} {...props} />;
 }
 
-export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select className={cn(inputBase, "h-12 appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2393a4b5' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...props}>
-      {children}
-    </select>
-  );
-}
+export { Select } from "./Select";
 
 export function Switch({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string }) {
   return (
@@ -158,8 +167,8 @@ export function Switch({ checked, onChange, label, description }: { checked: boo
         <span className="block text-sm font-medium">{label}</span>
         {description && <span className="block text-xs text-muted">{description}</span>}
       </span>
-      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", checked ? "bg-jade" : "bg-line")}>
-        <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow transition-all", checked ? "left-6" : "left-1")} />
+      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", checked ? "bg-lime" : "bg-line")}>
+        <span className={cn("absolute top-1 size-5 rounded-full shadow transition-all", checked ? "left-6 bg-on-lime" : "left-1 bg-white")} />
       </span>
     </button>
   );

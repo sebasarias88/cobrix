@@ -3,50 +3,58 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
-  Cobrix tokens
-  Ink: deep navy night used by collectors at dawn and dusk.
-  Jade: money that moved (collected, on time). Brass: attention. Coral: overdue.
+  Cobrix tokens · "Lima sobre grafito oliva"
+  One accent (lime) over neutrals tinted towards olive, so the accent and the greys belong together.
+  lime: fills only (primary actions, money in). In light mode lime is never text (1.1:1 on white);
+  jade is the readable accent: olive in light mode, lime in dark mode.
+  brass: promise / partial payment. coral: overdue. sky: information.
 */
 :root {
-  --bg: #f3f6f8;
+  --bg: #f3f4ef;
   --surface: #ffffff;
-  --surface-2: #eaf0f3;
-  --line: #d7e0e6;
-  --text: #0d1b2a;
-  --muted: #5b6b7a;
-  --faint: #8a98a5;
-  --jade: #0f9f83;
-  --jade-strong: #0b8770;
-  --jade-soft: #d6f3ec;
-  --brass: #b7791f;
-  --brass-soft: #fbefd9;
-  --coral: #d9493a;
-  --coral-soft: #fbe2df;
-  --sky: #2f74c0;
-  --sky-soft: #dde9f7;
+  --surface-2: #e9ebe3;
+  --line: #dcdfd3;
+  --text: #151713;
+  --muted: #62675b;
+  --faint: #767b6e;
+  --lime: #c6ff3d;
+  --lime-strong: #b4ef22;
+  --on-lime: #151713;
+  --jade: #4c7a00;
+  --jade-strong: #3e6400;
+  --jade-soft: #e7f3c8;
+  --brass: #8a5700;
+  --brass-soft: #f6ecd6;
+  --coral: #c4351f;
+  --coral-soft: #f9e1db;
+  --sky: #2563c9;
+  --sky-soft: #e0eaf8;
   --on-jade: #ffffff;
-  --shadow: 0 1px 2px rgb(13 27 42 / 0.06), 0 8px 24px -12px rgb(13 27 42 / 0.18);
+  --shadow: 0 1px 2px rgb(21 23 19 / 0.05), 0 10px 28px -14px rgb(21 23 19 / 0.18);
 }
 
 [data-theme="dark"] {
-  --bg: #0b1622;
-  --surface: #112131;
-  --surface-2: #17293b;
-  --line: #213750;
-  --text: #e6edf3;
-  --muted: #93a4b5;
-  --faint: #66798c;
-  --jade: #2ec4a6;
-  --jade-strong: #4fd8bc;
-  --jade-soft: #123a3a;
-  --brass: #f0b54a;
-  --brass-soft: #3a3020;
-  --coral: #f2705f;
-  --coral-soft: #3d2228;
-  --sky: #6aa8f0;
-  --sky-soft: #19304a;
-  --on-jade: #06201b;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --bg: #1a1c17;
+  --surface: #23261f;
+  --surface-2: #2e3229;
+  --line: #3a3f33;
+  --text: #f2f4eb;
+  --muted: #a3a898;
+  --faint: #8b9081;
+  --lime: #c6ff3d;
+  --lime-strong: #d4ff6e;
+  --on-lime: #151713;
+  --jade: #c6ff3d;
+  --jade-strong: #d4ff6e;
+  --jade-soft: #2e3a18;
+  --brass: #f5b83d;
+  --brass-soft: #3a3220;
+  --coral: #ff6b57;
+  --coral-soft: #40241f;
+  --sky: #7db4ff;
+  --sky-soft: #1f2c40;
+  --on-jade: #151713;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 14px 34px -18px rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
@@ -57,6 +65,9 @@
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-faint: var(--faint);
+  --color-lime: var(--lime);
+  --color-lime-strong: var(--lime-strong);
+  --color-on-lime: var(--on-lime);
   --color-jade: var(--jade);
   --color-jade-strong: var(--jade-strong);
   --color-jade-soft: var(--jade-soft);
@@ -67,8 +78,8 @@
   --color-sky: var(--sky);
   --color-sky-soft: var(--sky-soft);
   --color-on-jade: var(--on-jade);
-  --font-sans: "Manrope Variable", system-ui, sans-serif;
-  --font-display: "Bricolage Grotesque Variable", "Manrope Variable", system-ui, sans-serif;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-display: var(--font-geist-sans), system-ui, sans-serif;
   --shadow-card: var(--shadow);
 }
 
@@ -86,7 +97,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-feature-settings: "tnum" 1, "cv11" 1;
+  font-feature-settings: "tnum" 1;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
   overscroll-behavior-y: none;
@@ -94,14 +105,14 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  font-optical-sizing: auto;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
+/* Amounts: same family, fixed-width digits so columns of money line up. */
 .amount {
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
 }
 
 :focus-visible {

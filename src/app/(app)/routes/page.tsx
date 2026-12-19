@@ -14,7 +14,7 @@ import { Sheet, toast, toastError } from "@/components/ui/overlay";
 import { MapView, type MapMarker } from "@/components/map/MapView";
 
 const COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#ec4899", "#8b5cf6", "#06b6d4", "#ef4444", "#84cc16"];
-const HEALTH_COLOR = { current: "#2ec4a6", late: "#f0b54a", default: "#f2705f", none: "#93a4b5" } as const;
+const HEALTH_COLOR = { current: "#7cb518", late: "#f0b54a", default: "#f2705f", none: "#93a4b5" } as const;
 
 export default function RoutesPage() {
   const { t, idx, today } = useData();
@@ -32,7 +32,7 @@ export default function RoutesPage() {
         .filter((p) => !p.voided && p.location && dateKeyOf(p.paidAt) === today)
         .map((p) => {
           const c = idx.clientById.get(p.clientId);
-          return { id: p.id, position: p.location!, color: idx.routeById.get(p.routeId)?.color ?? "#2ec4a6", label: `${c ? fullName(c) : ""}: ${money(p.amount)}` };
+          return { id: p.id, position: p.location!, color: idx.routeById.get(p.routeId)?.color ?? "#7cb518", label: `${c ? fullName(c) : ""}: ${money(p.amount)}` };
         });
     }
     return t.clients
