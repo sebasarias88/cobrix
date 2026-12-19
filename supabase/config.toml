@@ -1,0 +1,5 @@
+# Supabase CLI config. Only the migrations in supabase/migrations matter for `supabase db push`.
+project_id = "cobrix"
+
+[db]
+major_version = 17
