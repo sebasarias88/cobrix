@@ -2,33 +2,38 @@
   "name": "cobrix",
   "version": "0.1.0",
   "private": true,
-  "description": "Cobrix — loan & collection route management PWA (front-end demo)",
+  "description": "Cobrix — sistema para prestamistas: préstamos, cobros por ruta, caja y ganancias (PWA)",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "test:math": "tsx scripts/check-loan-math.ts",
+    "vapid": "web-push generate-vapid-keys"
   },
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource-variable/manrope": "^5.3.0",
+    "@supabase/supabase-js": "^2.120.1",
+    "aws4fetch": "^1.0.20",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "exceljs": "^4.4.0",
+    "geist": "^1.10.0",
     "html-to-image": "^1.11.13",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.55.0",
     "motion": "^14.1.0",
-    "next": "16.4.0",
+    "next": "16.5.3",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-is": "^19.2.0",
     "react-leaflet": "^5.0.0",
     "recharts": "^3.10.1",
+    "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.0",
+    "web-push": "^4.0.0",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
@@ -37,9 +42,17 @@
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.23.15",
     "typescript": "~5.9"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp"
+    ]
   }
 }
