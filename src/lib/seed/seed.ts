@@ -102,11 +102,16 @@ export function createSeed(): DbTables {
     phone: "310 555 0123",
     city: "Armenia, Quindío",
     currency: "COP",
+    defaultInterestType: "flat",
     defaultInterestRate: 20,
     defaultFrequency: "daily",
     defaultInstallments: 24,
     skipSundays: true,
+    skipSaturdays: false,
     skipHolidays: false,
+    defaultLateFeeMode: "none",
+    defaultLateFeeValue: 0,
+    defaultGraceDays: 0,
     usuryRateEA: 25.0,
     showUsuryCheck: true,
     lateThresholdInstallments: 3,
@@ -209,6 +214,7 @@ export function createSeed(): DbTables {
         guarantor: rand() < 0.35 ? { name: `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`, phone: `3${between(10, 23)} ${between(100, 999)} ${between(1000, 9999)}`, relationship: pick(RELATIONSHIPS) } : null,
         notes: profile === "bad" ? "Cobrar temprano, después de las 10 sale del negocio." : "",
         blocked: false,
+        dataConsentAt: null,
         createdAt: stamp(clientSince, between(8 * 60, 17 * 60)),
       };
       clients.push(client);
@@ -230,7 +236,9 @@ export function createSeed(): DbTables {
           frequency: plan.frequency,
           installmentsCount: plan.installments,
           startDate: start,
+          interestType: "flat",
           skipSundays: true,
+          skipSaturdays: false,
           skipHolidays: false,
         });
         const loan: Loan = {
@@ -243,8 +251,13 @@ export function createSeed(): DbTables {
           frequency: plan.frequency,
           installmentsCount: plan.installments,
           startDate: start,
+          interestType: "flat",
           skipSundays: true,
+          skipSaturdays: false,
           skipHolidays: false,
+          lateFeeMode: "none",
+          lateFeeValue: 0,
+          graceDays: 0,
           totalAmount: quote.totalAmount,
           installmentAmount: quote.installmentAmount,
           schedule: quote.schedule,
@@ -397,10 +410,11 @@ export function createSeed(): DbTables {
   // Two disbursements today so the cash closing has movement.
   const todayCandidates = clients.filter((c) => !loans.some((l) => l.clientId === c.id && l.status === "active")).slice(0, 2);
   for (const c of todayCandidates) {
-    const quote = quoteLoan({ principal: 500_000, interestRate: 20, frequency: "daily", installmentsCount: 24, startDate: today, skipSundays: true, skipHolidays: false });
+    const quote = quoteLoan({ principal: 500_000, interestRate: 20, frequency: "daily", installmentsCount: 24, startDate: today, interestType: "flat", skipSundays: true, skipSaturdays: false, skipHolidays: false });
     loans.push({
       id: id("loan"), code: "", clientId: c.id, routeId: c.routeId, principal: 500_000, interestRate: 20, frequency: "daily",
-      installmentsCount: 24, startDate: today, skipSundays: true, skipHolidays: false, totalAmount: quote.totalAmount,
+      installmentsCount: 24, startDate: today, interestType: "flat", skipSundays: true, skipSaturdays: false, skipHolidays: false,
+      lateFeeMode: "none", lateFeeValue: 0, graceDays: 0, totalAmount: quote.totalAmount,
       installmentAmount: quote.installmentAmount, schedule: quote.schedule, status: "active", renewedFromId: null, renewedToId: null,
       disbursedAmount: 500_000, createdBy: "usr_owner", createdAt: stamp(today, Math.min(nowMinutes, 8 * 60 + 15)), closedAt: null, notes: "",
     });
@@ -517,6 +531,18 @@ export function createSeed(): DbTables {
     cashBases,
     cashClosings,
     audit,
+    collaterals: loans
+      .filter((l) => l.status === "active")
+      .sort((a, b) => b.principal - a.principal)
+      .slice(0, 2)
+      .map((l, i) => ({
+        id: id("col"), loanId: l.id, clientId: l.clientId,
+        description: i === 0 ? "Moto Honda CB 125, papeles originales" : "Celular Samsung A54 con caja",
+        estimatedValue: i === 0 ? 4_500_000 : 900_000, status: "held" as const, photos: [], notes: "",
+        createdAt: l.createdAt, updatedAt: l.createdAt,
+      })),
+    clientFiles: [],
+    capitalMovements: [{ id: id("cap"), date: addDays(today, -200), kind: "injection" as const, amount: 30_000_000, note: "Capital inicial", createdBy: "usr_owner", createdAt: stamp(addDays(today, -200), 9 * 60) }],
     counters: { loan: loans.length, receipt: 1000 + payments.length + 2 },
   };
 }

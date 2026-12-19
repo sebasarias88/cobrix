@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Ban, FileDown, HandCoins, RefreshCcw, Link2 } from "lucide-react";
+import { Ban, FileDown, HandCoins, RefreshCcw, Link2, Skull } from "lucide-react";
 import { useDb } from "@/lib/store/db";
 import { useCurrentUser, useData } from "@/lib/hooks";
-import { computeLoanState, FREQUENCY_LABEL, HEALTH_META, quoteLoan, type LoanTermsInput } from "@/lib/domain/loan-math";
+import { computeLoanState, FREQUENCY_LABEL, HEALTH_META, INTEREST_TYPE_META, LATE_FEE_LABEL, quoteLoan, type LoanTermsInput } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
 import { holidayOn } from "@/lib/domain/calendar";
-import { loanService } from "@/lib/services";
-import type { Payment } from "@/lib/domain/types";
+import { loanService, paymentService } from "@/lib/services";
+import type { Payment, PaymentMethod } from "@/lib/domain/types";
 import { cn, day, fullName, money, pct } from "@/lib/format";
 import { Badge, Button, Card, CardHeader, EmptyState, KeyValue, Progress, Segmented } from "@/components/ui/primitives";
-import { ReasonDialog, Sheet, toast, toastError } from "@/components/ui/overlay";
+import { MoneyInput, ReasonDialog, Sheet, toast, toastError } from "@/components/ui/overlay";
 import { BackLink } from "@/components/ui/BackLink";
 import { PaymentList } from "@/features/loans/LoanBits";
 import { LoanTermsEditor, QuotePanel } from "@/features/loans/LoanTermsEditor";
 import { PaymentSheet, ReceiptSheet } from "@/features/collect/PaymentSheets";
+import { CollateralCard } from "@/features/files/CollateralCard";
 
 function LoanDetailInner() {
   const { id } = useParams<{ id: string }>();
@@ -32,6 +33,8 @@ function LoanDetailInner() {
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [writeOffOpen, setWriteOffOpen] = useState(false);
+  const [feeOpen, setFeeOpen] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
 
   const loan = idx.loanById.get(id);
@@ -100,8 +103,11 @@ function LoanDetailInner() {
           >
             PDF
           </Button>
-          {loan.status === "active" && can(user, "loans.cancel") && !payments.some((p) => !p.voided) && (
+          {loan.status === "active" && can(user, "loans.cancel") && !payments.some((p) => !p.voided && p.kind !== "opening") && (
             <Button variant="ghost" className="text-coral" icon={<Ban className="size-4" />} onClick={() => setCancelOpen(true)}>Anular</Button>
+          )}
+          {loan.status === "active" && can(user, "loans.cancel") && state.daysLate > 30 && (
+            <Button variant="ghost" className="text-coral" icon={<Skull className="size-4" />} onClick={() => setWriteOffOpen(true)}>Dar por perdido</Button>
           )}
         </div>
       </div>
@@ -127,6 +133,17 @@ function LoanDetailInner() {
             {state.overdueCount > 0 && loan.status === "active" && (
               <div className={cn("mt-4 rounded-xl p-3 text-sm", state.health === "default" ? "bg-coral-soft text-coral" : "bg-brass-soft text-brass")}>
                 Debe <b>{money(state.arrears)}</b> en {state.overdueCount} {state.overdueCount === 1 ? "cuota vencida" : "cuotas vencidas"}, {state.daysLate} días de atraso.
+              </div>
+            )}
+            {state.lateFeeDue > 0 && loan.status === "active" && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-coral/30 p-3 text-sm">
+                <span>
+                  Recargo por mora pendiente: <b className="amount">{money(state.lateFeeDue)}</b>
+                  <span className="block text-xs text-muted">No se descuenta del saldo; es ganancia aparte.</span>
+                </span>
+                {can(user, "payments.create") && (
+                  <Button size="sm" variant="outline" onClick={() => setFeeOpen(true)}>Cobrar recargo</Button>
+                )}
               </div>
             )}
           </Card>
@@ -181,11 +198,23 @@ function LoanDetailInner() {
             <div className="divide-y divide-line px-4 pb-2 sm:px-5">
               <KeyValue label="Prestado" value={money(loan.principal)} />
               {loan.disbursedAmount !== loan.principal && <KeyValue label="Entregado en efectivo" value={money(loan.disbursedAmount)} />}
-              <KeyValue label="Interés" value={`${loan.interestRate}% (${money(loan.totalAmount - loan.principal)})`} />
+              <KeyValue label="Tipo de interés" value={INTEREST_TYPE_META[loan.interestType ?? "flat"].label} />
+              <KeyValue label="Interés" value={`${loan.interestRate}%${loan.interestType && loan.interestType !== "flat" ? " por periodo" : ""} (${money(loan.totalAmount - loan.principal)})`} />
               <KeyValue label="Total a pagar" value={money(loan.totalAmount)} />
               <KeyValue label="Cuota" value={`${money(loan.installmentAmount)} ${FREQUENCY_LABEL[loan.frequency].toLowerCase()}`} />
               <KeyValue label="Última cuota" value={day(loan.schedule.at(-1)?.dueDate ?? loan.startDate)} />
-              <KeyValue label="Domingos / festivos" value={`${loan.skipSundays ? "No cobra" : "Cobra"} / ${loan.skipHolidays ? "No cobra" : "Cobra"}`} />
+              <KeyValue
+                label="No cobra"
+                value={[loan.skipSaturdays && "sábados", loan.skipSundays && "domingos", loan.skipHolidays && "festivos"].filter(Boolean).join(", ") || "Cobra todos los días"}
+              />
+              <KeyValue
+                label="Recargo por mora"
+                value={
+                  !loan.lateFeeMode || loan.lateFeeMode === "none"
+                    ? "Sin recargo"
+                    : `${loan.lateFeeMode === "fixed_per_day" ? money(loan.lateFeeValue) : `${loan.lateFeeValue}%`} por día${loan.graceDays ? `, ${loan.graceDays} días de gracia` : ""}`
+                }
+              />
               {org.showUsuryCheck && <KeyValue label="Tasa efectiva" value={`${pct(quote.effectiveMonthlyRate)} mes`} />}
               <KeyValue label="Creado por" value={idx.userById.get(loan.createdBy)?.name ?? ""} />
             </div>
@@ -212,6 +241,7 @@ function LoanDetailInner() {
               )}
             </Card>
           )}
+          <CollateralCard clientId={client.id} loanId={loan.id} canEdit={can(user, "payments.create")} loanPaid={loan.status === "paid"} />
           {loan.notes && <Card className="p-4 text-sm whitespace-pre-line text-muted">{loan.notes}</Card>}
         </div>
       </div>
@@ -225,6 +255,19 @@ function LoanDetailInner() {
           if (params.get("renew")) router.replace(`/loans/${loan.id}`);
         }}
         loanId={loan.id}
+      />
+      <LateFeeSheet open={feeOpen} onClose={() => setFeeOpen(false)} loanId={loan.id} due={state.lateFeeDue} />
+      <ReasonDialog
+        open={writeOffOpen}
+        onClose={() => setWriteOffOpen(false)}
+        title={`Dar por perdido ${loan.code}`}
+        description="Sale de la cartera activa y el capital pendiente se cuenta como pérdida en los reportes. Los pagos anteriores se conservan."
+        confirmLabel="Dar por perdido"
+        presets={["El cliente desapareció", "No tiene cómo pagar", "Acuerdo de cierre"]}
+        onConfirm={async (reason) => {
+          await loanService.writeOff(loan.id, reason);
+          toast("Préstamo dado por perdido", "info");
+        }}
       />
       <ReasonDialog
         open={cancelOpen}
@@ -242,6 +285,51 @@ function LoanDetailInner() {
   );
 }
 
+function LateFeeSheet({ open, onClose, loanId, due }: { open: boolean; onClose: () => void; loanId: string; due: number }) {
+  const [amount, setAmount] = useState(due);
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setAmount(due);
+  }, [open, due]);
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Cobrar recargo por mora"
+      description={`Pendiente: ${money(due)}`}
+      footer={
+        <Button
+          size="xl"
+          className="w-full"
+          loading={busy}
+          disabled={amount <= 0 || amount > due}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await paymentService.registerLateFee({ loanId, amount, method });
+              toast("Recargo cobrado");
+              onClose();
+            } catch (e) {
+              toastError(e);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Cobrar {money(amount)}
+        </Button>
+      }
+    >
+      <div className="space-y-4">
+        <MoneyInput value={amount} onChange={setAmount} />
+        <Segmented className="w-full" value={method} onChange={setMethod} options={[{ value: "cash", label: "Efectivo" }, { value: "transfer", label: "Transferencia" }]} />
+        <p className="text-xs text-muted">Puedes cobrar menos si llegaron a un acuerdo con el cliente.</p>
+      </div>
+    </Sheet>
+  );
+}
+
 function RenewSheet({ open, onClose, loanId }: { open: boolean; onClose: () => void; loanId: string }) {
   const { idx, today } = useData();
   const router = useRouter();
@@ -255,12 +343,17 @@ function RenewSheet({ open, onClose, loanId }: { open: boolean; onClose: () => v
   );
   const [terms, setTerms] = useState<LoanTermsInput>(() => ({
     principal: Math.max(suggested, balance),
+    interestType: loan.interestType ?? "flat",
     interestRate: loan.interestRate,
     frequency: loan.frequency,
     installmentsCount: loan.installmentsCount,
     startDate: today,
     skipSundays: loan.skipSundays,
+    skipSaturdays: loan.skipSaturdays ?? false,
     skipHolidays: loan.skipHolidays,
+    lateFeeMode: loan.lateFeeMode ?? "none",
+    lateFeeValue: loan.lateFeeValue ?? 0,
+    graceDays: loan.graceDays ?? 0,
   }));
   const [busy, setBusy] = useState(false);
   useEffect(() => {

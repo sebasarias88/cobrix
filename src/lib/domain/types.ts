@@ -7,11 +7,21 @@ export type Role = "owner" | "admin" | "collector";
 
 export type LoanFrequency = "daily" | "weekly" | "biweekly" | "monthly";
 
-export type LoanStatus = "active" | "paid" | "renewed" | "cancelled";
+/**
+ * flat: the rate is charged once over the whole loan (300.000 al 20% = 360.000 en cuotas).
+ * interest_only: the rate is charged every period on the capital; the capital is paid with the last installment.
+ * amortized: fixed installment (French system); the rate is per period on the outstanding capital.
+ */
+export type InterestType = "flat" | "interest_only" | "amortized";
+
+export type LateFeeMode = "none" | "fixed_per_day" | "percent_per_day";
+
+export type LoanStatus = "active" | "paid" | "renewed" | "cancelled" | "written_off";
 
 export type PaymentMethod = "cash" | "transfer";
 
-export type PaymentKind = "installment" | "partial" | "renewal";
+/** late_fee pays only the late charge; opening records what was paid before the loan was moved into Cobrix. */
+export type PaymentKind = "installment" | "partial" | "renewal" | "late_fee" | "opening";
 
 export type VisitResult = "no_payment" | "not_home" | "promise";
 
@@ -31,11 +41,16 @@ export interface Organization {
   phone: string;
   city: string;
   currency: "COP";
-  defaultInterestRate: number; // % over the loan term (flat)
+  defaultInterestType: InterestType;
+  defaultInterestRate: number;
   defaultFrequency: LoanFrequency;
   defaultInstallments: number;
   skipSundays: boolean;
+  skipSaturdays: boolean;
   skipHolidays: boolean;
+  defaultLateFeeMode: LateFeeMode;
+  defaultLateFeeValue: number;
+  defaultGraceDays: number;
   usuryRateEA: number; // effective annual %, configurable
   showUsuryCheck: boolean;
   lateThresholdInstallments: number; // overdue installments to flag as "en mora"
@@ -85,6 +100,7 @@ export interface Client {
   guarantor: Reference | null;
   notes: string;
   blocked: boolean;
+  dataConsentAt: string | null;
   createdAt: string;
 }
 
@@ -100,12 +116,17 @@ export interface Loan {
   clientId: ID;
   routeId: ID;
   principal: number;
-  interestRate: number; // flat % over the full term
+  interestType: InterestType;
+  interestRate: number; // see InterestType for what the rate means
   frequency: LoanFrequency;
   installmentsCount: number;
   startDate: string; // disbursement date
   skipSundays: boolean;
+  skipSaturdays: boolean;
   skipHolidays: boolean;
+  lateFeeMode: LateFeeMode;
+  lateFeeValue: number; // COP per day, or % of the overdue amount per day
+  graceDays: number;
   totalAmount: number;
   installmentAmount: number;
   schedule: Installment[];
@@ -151,6 +172,44 @@ export interface Visit {
   location: GeoPoint | null;
 }
 
+export type CollateralStatus = "held" | "returned" | "sold" | "executed";
+
+/** Something the client leaves as guarantee (a motorbike, a phone, jewellery...). Photos are private file keys. */
+export interface Collateral {
+  id: ID;
+  loanId: ID | null;
+  clientId: ID;
+  description: string;
+  estimatedValue: number;
+  status: CollateralStatus;
+  photos: string[];
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ClientFileKind = "id_front" | "id_back" | "photo" | "house" | "business" | "contract" | "signature" | "other";
+
+export interface ClientFile {
+  id: ID;
+  clientId: ID;
+  kind: ClientFileKind;
+  fileKey: string;
+  label: string;
+  createdAt: string;
+}
+
+/** Money the owner puts into the business or takes out of it. */
+export interface CapitalMovement {
+  id: ID;
+  date: string;
+  kind: "injection" | "withdrawal";
+  amount: number;
+  note: string;
+  createdBy: ID | null;
+  createdAt: string;
+}
+
 export interface Expense {
   id: ID;
   date: string; // YYYY-MM-DD
@@ -192,6 +251,11 @@ export type AuditAction =
   | "loan.create"
   | "loan.renew"
   | "loan.cancel"
+  | "loan.write_off"
+  | "collateral.update"
+  | "file.upload"
+  | "capital.create"
+  | "import.run"
   | "payment.create"
   | "payment.void"
   | "visit.create"
