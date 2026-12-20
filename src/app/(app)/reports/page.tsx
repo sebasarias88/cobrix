@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import Link from "next/link";
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -262,7 +263,7 @@ function ReportsInner() {
       </div>
 
       {tab === "summary" && (
-        <div className="space-y-5">
+        <div className="stagger space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Recaudado" value={money(metrics.collected)} hint={`${metrics.paymentsCount} pagos`} />
             <Stat label="Interés ganado" value={money(metrics.interestEarned)} hint={`Capital recuperado ${moneyShort(metrics.collectedCapital)}`} tone="jade" />
@@ -333,7 +334,7 @@ function ReportsInner() {
       )}
 
       {tab === "portfolio" && (
-        <div className="space-y-5">
+        <div className="stagger space-y-5">
           <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
             <Card className="p-4 sm:p-5">
               <h2 className="font-display font-semibold">Estado de la cartera</h2>
@@ -416,7 +417,7 @@ function ReportsInner() {
       )}
 
       {tab === "projection" && (
-        <div className="space-y-5">
+        <div className="stagger space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Próximos 7 días" value={money(r.projection[6]?.cumulative ?? 0)} hint="Cuotas programadas" tone="jade" />
             <Stat label="Próximos 15 días" value={money(r.projection[14]?.cumulative ?? 0)} hint="Cuotas programadas" />
@@ -458,7 +459,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
   return (
     <Card className="p-4">
       <p className="text-sm text-muted">{label}</p>
-      <p className={cn("amount mt-1 text-xl font-bold sm:text-2xl", tone === "jade" && "text-jade", tone === "coral" && "text-coral")}>{value}</p>
+      <Fit className={cn("amount mt-1 text-xl font-bold sm:text-2xl", tone === "jade" && "text-jade", tone === "coral" && "text-coral")}>{value}</Fit>
       <p className="mt-1 truncate text-xs text-faint">{hint}</p>
     </Card>
   );

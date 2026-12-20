@@ -6,7 +6,7 @@ import { Crosshair } from "lucide-react";
 import { useVisibleRoutes } from "@/lib/hooks";
 import { clientService, currentPosition, type ClientInput } from "@/lib/services";
 import type { Client, Reference } from "@/lib/domain/types";
-import { Button, Card, Field, Input, Select, Textarea } from "@/components/ui/primitives";
+import { Button, Card, Field, Input, Select, Switch, Textarea } from "@/components/ui/primitives";
 import { toast, toastError } from "@/components/ui/overlay";
 import { MapView } from "@/components/map/MapView";
 
@@ -33,6 +33,7 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
           reference: { ...emptyRef },
           guarantor: null,
           notes: "",
+          dataConsentAt: null,
         },
   );
   const [withGuarantor, setWithGuarantor] = useState(Boolean(client?.guarantor));
@@ -162,7 +163,7 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
           <MapView
             height={240}
             center={form.location ?? route?.zoneCenter}
-            markers={form.location ? [{ id: "me", position: form.location, color: "#2ec4a6", size: 10 }] : []}
+            markers={form.location ? [{ id: "me", position: form.location, color: "#7cb518", size: 10 }] : []}
             onPick={(p) => set("location", p)}
           />
         </div>
@@ -201,6 +202,14 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
         <Field label="Notas para el cobrador">
           <Textarea value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Ej: cobrar antes de las 10, el negocio cierra al mediodía" />
         </Field>
+        <div className="rounded-xl border border-line px-3">
+          <Switch
+            checked={Boolean(form.dataConsentAt)}
+            onChange={(v) => set("dataConsentAt", v ? new Date().toISOString() : null)}
+            label="El cliente autorizó el uso de sus datos"
+            description="Autorización de tratamiento de datos personales (Ley 1581 de 2012)"
+          />
+        </div>
       </Card>
 
       <div className="flex gap-2">

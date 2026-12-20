@@ -36,6 +36,9 @@ export function useTables(): DbTables {
       cashBases: s.cashBases,
       cashClosings: s.cashClosings,
       audit: s.audit,
+      collaterals: s.collaterals,
+      clientFiles: s.clientFiles,
+      capitalMovements: s.capitalMovements,
       counters: s.counters,
     })),
   );

@@ -1,12 +1,17 @@
 "use client";
 
+import Link from "next/link";
+import { IS_DEMO } from "@/lib/config";
+import { INTEREST_TYPE_META } from "@/lib/domain/loan-math";
+import { LateFeeEditor } from "@/features/loans/LoanTermsEditor";
+
 import { useRef, useState } from "react";
-import { Download, MonitorSmartphone, Moon, RotateCcw, Share, Sun, Upload } from "lucide-react";
+import { Download, MonitorSmartphone, Moon, SunMoon, RotateCcw, Share, Sun, Upload } from "lucide-react";
 import { useDb } from "@/lib/store/db";
 import { useCurrentUser } from "@/lib/hooks";
 import { can } from "@/lib/domain/permissions";
 import { FREQUENCY_LABEL } from "@/lib/domain/loan-math";
-import type { LoanFrequency, Organization } from "@/lib/domain/types";
+import type { InterestType, LoanFrequency, Organization } from "@/lib/domain/types";
 import { demoService, sessionService, settingsService } from "@/lib/services";
 import { downloadBlob } from "@/lib/export/download";
 import { promptInstall, useInstall } from "@/lib/install";
@@ -71,9 +76,11 @@ export default function SettingsPage() {
           <Segmented
             value={theme}
             onChange={(v) => sessionService.setTheme(v)}
+            className="w-full"
             options={[
-              { value: "dark", label: <span className="flex items-center gap-1.5"><Moon className="size-4" /> Oscuro</span> },
-              { value: "light", label: <span className="flex items-center gap-1.5"><Sun className="size-4" /> Claro (para el sol)</span> },
+              { value: "system", label: <span className="flex items-center justify-center gap-1.5"><SunMoon className="size-4 shrink-0" /> Automático</span> },
+              { value: "light", label: <span className="flex items-center justify-center gap-1.5"><Sun className="size-4 shrink-0" /> Claro</span> },
+              { value: "dark", label: <span className="flex items-center justify-center gap-1.5"><Moon className="size-4 shrink-0" /> Oscuro</span> },
             ]}
           />
         </div>
@@ -95,7 +102,15 @@ export default function SettingsPage() {
           <Card>
             <CardHeader title="Préstamos" subtitle="Valores que aparecen por defecto al crear un préstamo." />
             <div className="grid gap-4 p-4 sm:grid-cols-3 sm:p-5">
-              <Field label="Interés (%)"><Input type="number" value={form.defaultInterestRate} onChange={(e) => set("defaultInterestRate", Number(e.target.value))} /></Field>
+              <Field label="Cómo cobra el interés" className="sm:col-span-3">
+                <Segmented
+                  className="w-full"
+                  value={form.defaultInterestType}
+                  onChange={(v) => set("defaultInterestType", v)}
+                  options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].label }))}
+                />
+              </Field>
+              <Field label="Interés (%)" hint={INTEREST_TYPE_META[form.defaultInterestType].rateHint}><Input type="number" value={form.defaultInterestRate} onChange={(e) => set("defaultInterestRate", Number(e.target.value))} /></Field>
               <Field label="Frecuencia">
                 <Select value={form.defaultFrequency} onChange={(e) => set("defaultFrequency", e.target.value as LoanFrequency)}>
                   {(Object.keys(FREQUENCY_LABEL) as LoanFrequency[]).map((f) => <option key={f} value={f}>{FREQUENCY_LABEL[f]}</option>)}
@@ -106,8 +121,17 @@ export default function SettingsPage() {
                 <Input type="number" min={1} value={form.lateThresholdInstallments} onChange={(e) => set("lateThresholdInstallments", Math.max(1, Number(e.target.value)))} />
               </Field>
               <div className="divide-y divide-line sm:col-span-2">
+                <Switch checked={form.skipSaturdays} onChange={(v) => set("skipSaturdays", v)} label="No cobrar sábados" />
                 <Switch checked={form.skipSundays} onChange={(v) => set("skipSundays", v)} label="No cobrar domingos" />
                 <Switch checked={form.skipHolidays} onChange={(v) => set("skipHolidays", v)} label="No cobrar festivos" description="Festivos de Colombia (Ley Emiliani) calculados automáticamente" />
+              </div>
+              <div className="sm:col-span-3">
+                <LateFeeEditor
+                  mode={form.defaultLateFeeMode}
+                  value={form.defaultLateFeeValue}
+                  graceDays={form.defaultGraceDays}
+                  onChange={(p) => setForm((f) => ({ ...f, defaultLateFeeMode: p.lateFeeMode, defaultLateFeeValue: p.lateFeeValue, defaultGraceDays: p.graceDays }))}
+                />
               </div>
             </div>
           </Card>
@@ -139,7 +163,8 @@ export default function SettingsPage() {
               >
                 Descargar respaldo
               </Button>
-              <Button variant="outline" icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>Restaurar respaldo</Button>
+              {IS_DEMO && <Button variant="outline" icon={<Upload className="size-4" />} onClick={() => fileRef.current?.click()}>Restaurar respaldo</Button>}
+              {!IS_DEMO && <Link href="/import"><Button variant="outline" icon={<Upload className="size-4" />}>Pasar clientes desde Excel</Button></Link>}
               <input
                 ref={fileRef}
                 type="file"
@@ -161,12 +186,12 @@ export default function SettingsPage() {
             </div>
           </Card>
 
-          <Card className="border-coral/30">
+          {IS_DEMO && <Card className="border-coral/30">
             <CardHeader title="Reiniciar el demo" subtitle="Vuelve a los datos de ejemplo, con fechas actualizadas a hoy. Úsalo antes de cada presentación." />
             <div className="p-4 sm:p-5">
               <Button variant="danger" icon={<RotateCcw className="size-4" />} onClick={() => setResetOpen(true)}>Reiniciar datos del demo</Button>
             </div>
-          </Card>
+          </Card>}
         </>
       )}
 

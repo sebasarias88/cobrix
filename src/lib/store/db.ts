@@ -2,84 +2,27 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type {
-  AuditEntry,
-  CashBase,
-  CashClosing,
-  Client,
-  Expense,
-  Loan,
-  Organization,
-  Payment,
-  Route,
-  Session,
-  User,
-  Visit,
-} from "../domain/types";
+import { IS_DEMO } from "../config";
+import type { Session } from "../domain/types";
+import { emptyTables, type DbTables, type OutboxOp, type SyncError } from "./tables";
 
-/**
- * Local "database" for the front-end demo.
- * Components must not mutate this store directly: they go through `lib/services/*`,
- * which is the seam that will be swapped for Supabase in the real product.
- */
-export interface DbTables {
-  organization: Organization;
-  users: User[];
-  routes: Route[];
-  clients: Client[];
-  loans: Loan[];
-  payments: Payment[];
-  visits: Visit[];
-  expenses: Expense[];
-  cashBases: CashBase[];
-  cashClosings: CashClosing[];
-  audit: AuditEntry[];
-  counters: { loan: number; receipt: number };
-}
+export * from "./tables";
 
 export interface DbState extends DbTables {
   schemaVersion: number;
   seededAt: string | null;
   session: Session | null;
   readNotifications: string[];
-  theme: "dark" | "light";
+  theme: "system" | "dark" | "light";
   hydrated: boolean;
+  outbox: OutboxOp[];
+  syncErrors: SyncError[];
+  lastSyncAt: string | null;
+  syncing: boolean;
+  online: boolean;
 }
 
-export const SCHEMA_VERSION = 1;
-
-const emptyOrganization: Organization = {
-  id: "",
-  name: "",
-  ownerName: "",
-  phone: "",
-  city: "",
-  currency: "COP",
-  defaultInterestRate: 20,
-  defaultFrequency: "daily",
-  defaultInstallments: 24,
-  skipSundays: true,
-  skipHolidays: true,
-  usuryRateEA: 25,
-  showUsuryCheck: true,
-  lateThresholdInstallments: 3,
-  receiptFooter: "",
-};
-
-export const emptyTables = (): DbTables => ({
-  organization: emptyOrganization,
-  users: [],
-  routes: [],
-  clients: [],
-  loans: [],
-  payments: [],
-  visits: [],
-  expenses: [],
-  cashBases: [],
-  cashClosings: [],
-  audit: [],
-  counters: { loan: 0, receipt: 0 },
-});
+export const SCHEMA_VERSION = 2;
 
 export const useDb = create<DbState>()(
   persist(
@@ -89,23 +32,30 @@ export const useDb = create<DbState>()(
       seededAt: null,
       session: null,
       readNotifications: [],
-      theme: "dark",
+      theme: "system",
       hydrated: false,
+      outbox: [],
+      syncErrors: [],
+      lastSyncAt: null,
+      syncing: false,
+      online: true,
     }),
     {
-      name: "cobrix-demo",
+      name: IS_DEMO ? "cobrix-demo" : "cobrix-data",
       version: SCHEMA_VERSION,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
-      partialize: ({ hydrated: _h, ...rest }) => rest,
+      // Older demo data is regenerated rather than migrated.
+      migrate: () => ({}) as DbState,
+      partialize: ({ hydrated: _h, syncing: _s, online: _o, ...rest }) => rest,
     },
   ),
 );
 
-export function uid(prefix = ""): string {
-  const raw =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID().replace(/-/g, "").slice(0, 12)
-      : Math.random().toString(36).slice(2, 14);
-  return prefix ? `${prefix}_${raw}` : raw;
+/** Row ids are UUIDs created on the phone, so a record can be saved offline and synced later. */
+export function uid(_prefix = ""): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+    (Number(c) ^ (Math.random() * 16) >> (Number(c) / 4)).toString(16),
+  );
 }

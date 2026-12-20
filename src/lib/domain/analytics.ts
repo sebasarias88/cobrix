@@ -1,7 +1,7 @@
 import { addDays, dateKeyOf, diffDays, eachDay, isHoliday, isSunday } from "./calendar";
-import { computeClientScore, computeLoanState, splitPayment, type LoanState, type ScoreResult } from "./loan-math";
+import { computeClientScore, computeLoanState, isCashIn, splitPayment, type LoanState, type ScoreResult } from "./loan-math";
 import type { Client, Loan, Payment, Route, User, Visit } from "./types";
-import type { DbTables } from "../store/db";
+import type { DbTables } from "../store/tables";
 
 export interface DataIndex {
   clientById: Map<string, Client>;
@@ -164,9 +164,10 @@ export function periodMetrics(t: DbTables, idx: DataIndex, from: string, to: str
     if (!inRange(dateKeyOf(p.paidAt), from, to)) continue;
     const loan = idx.loanById.get(p.loanId);
     if (!loan) continue;
-    const split = splitPayment(loan, p.amount);
+    if (p.kind === "opening") continue;
+    const split = splitPayment(loan, p.amount, p.kind);
     interest += split.interest;
-    if (p.kind !== "renewal") {
+    if (isCashIn(p)) {
       collected += p.amount;
       collectedCapital += split.capital;
       paymentsCount++;
@@ -209,8 +210,9 @@ export function dailySeries(t: DbTables, idx: DataIndex, from: string, to: strin
     if (!pt) continue;
     const loan = idx.loanById.get(p.loanId);
     if (!loan) continue;
-    pt.interest += splitPayment(loan, p.amount).interest;
-    if (p.kind !== "renewal") pt.collected += p.amount;
+    if (p.kind === "opening") continue;
+    pt.interest += splitPayment(loan, p.amount, p.kind).interest;
+    if (isCashIn(p)) pt.collected += p.amount;
   }
   for (const l of t.loans) {
     if (l.status === "cancelled" || (routeId && l.routeId !== routeId)) continue;
@@ -320,7 +322,7 @@ export function routesProgress(t: DbTables, idx: DataIndex, asOf: string): Route
         collector: route.collectorId ? idx.userById.get(route.collectorId) : undefined,
         expected: list.reduce((s, i) => s + Math.min(i.expectedToday, i.loan.installmentAmount * 3), 0),
         collected: t.payments
-          .filter((p) => !p.voided && p.kind !== "renewal" && p.routeId === route.id && dateKeyOf(p.paidAt) === asOf)
+          .filter((p) => !p.voided && isCashIn(p) && p.routeId === route.id && dateKeyOf(p.paidAt) === asOf)
           .reduce((s, p) => s + p.amount, 0),
         total: list.length,
         done: list.filter((i) => i.status === "paid" || i.status === "partial").length,
@@ -345,7 +347,7 @@ export interface CashSummary {
 
 export function cashSummary(t: DbTables, date: string, routeId: string): CashSummary {
   const base = t.cashBases.filter((b) => b.date === date && b.routeId === routeId).reduce((s, b) => s + b.amount, 0);
-  const pays = t.payments.filter((p) => !p.voided && p.kind !== "renewal" && p.routeId === routeId && dateKeyOf(p.paidAt) === date);
+  const pays = t.payments.filter((p) => !p.voided && isCashIn(p) && p.routeId === routeId && dateKeyOf(p.paidAt) === date);
   const collectedCash = pays.filter((p) => p.method === "cash").reduce((s, p) => s + p.amount, 0);
   const transfers = pays.filter((p) => p.method === "transfer").reduce((s, p) => s + p.amount, 0);
   const disbursed = t.loans
@@ -428,7 +430,7 @@ export function collectorPerformance(t: DbTables, idx: DataIndex, from: string, 
   return t.users
     .filter((u) => u.role === "collector")
     .map((u) => {
-      const pays = t.payments.filter((p) => !p.voided && p.kind !== "renewal" && p.collectorId === u.id && inRange(dateKeyOf(p.paidAt), from, to));
+      const pays = t.payments.filter((p) => !p.voided && isCashIn(p) && p.collectorId === u.id && inRange(dateKeyOf(p.paidAt), from, to));
       const visits = t.visits.filter((v) => v.collectorId === u.id && inRange(dateKeyOf(v.visitedAt), from, to));
       const route = t.routes.find((r) => r.collectorId === u.id);
       const differences = t.cashClosings.filter((c) => c.collectorId === u.id && inRange(c.date, from, to)).reduce((s, c) => s + c.difference, 0);

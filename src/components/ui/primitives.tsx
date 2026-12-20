@@ -1,7 +1,8 @@
 "use client";
 
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
+import { motion } from "motion/react";
 import { cn, initials } from "@/lib/format";
 
 // ---------- Button ----------
@@ -10,7 +11,7 @@ type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
 type ButtonSize = "sm" | "md" | "lg" | "xl";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-jade text-on-jade hover:bg-jade-strong shadow-sm",
+  primary: "bg-lime text-on-lime hover:bg-lime-strong shadow-sm",
   secondary: "bg-surface-2 text-text hover:bg-line",
   ghost: "text-muted hover:text-text hover:bg-surface-2",
   danger: "bg-coral text-white hover:opacity-90",
@@ -38,19 +39,34 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       className={cn(
-        "inline-flex items-center justify-center font-semibold whitespace-nowrap transition-colors active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none",
+        "relative inline-flex items-center justify-center font-semibold whitespace-nowrap transition-colors active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none",
+        // A button that is working looks complete (not faded like a disabled one) and keeps its size.
+        loading && "disabled:opacity-100",
         VARIANTS[variant],
         SIZES[size],
         className,
       )}
       disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
     >
-      {loading ? <Loader2 className="size-4 animate-spin" /> : icon}
-      {children}
+      {loading && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <Loader2 className="size-5 motion-safe:animate-spin" aria-hidden="true" />
+          <span className="sr-only">Cargando…</span>
+        </span>
+      )}
+      <span className={cn("inline-flex items-center justify-center gap-[inherit]", loading && "invisible")}>
+        {icon}
+        {children}
+      </span>
     </button>
   );
 });
+
+export function Spinner({ className }: { className?: string }) {
+  return <Loader2 className={cn("size-4 motion-safe:animate-spin", className)} aria-hidden="true" />;
+}
 
 export function IconButton({ className, label, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
@@ -143,13 +159,7 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
   return <textarea className={cn(inputBase, "min-h-20 py-3", className)} {...props} />;
 }
 
-export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select className={cn(inputBase, "h-12 appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9", className)} style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2393a4b5' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...props}>
-      {children}
-    </select>
-  );
-}
+export { Select } from "./Select";
 
 export function Switch({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string }) {
   return (
@@ -158,8 +168,8 @@ export function Switch({ checked, onChange, label, description }: { checked: boo
         <span className="block text-sm font-medium">{label}</span>
         {description && <span className="block text-xs text-muted">{description}</span>}
       </span>
-      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", checked ? "bg-jade" : "bg-line")}>
-        <span className={cn("absolute top-1 size-5 rounded-full bg-white shadow transition-all", checked ? "left-6" : "left-1")} />
+      <span className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors", checked ? "bg-lime" : "bg-line")}>
+        <span className={cn("absolute top-1 size-5 rounded-full shadow transition-all", checked ? "left-6 bg-on-lime" : "left-1 bg-white")} />
       </span>
     </button>
   );
@@ -168,22 +178,45 @@ export function Switch({ checked, onChange, label, description }: { checked: boo
 // ---------- Segmented control ----------
 
 export function Segmented<T extends string>({ value, onChange, options, className, size = "md" }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string; size?: "sm" | "md" }) {
+  const pillId = useId();
+  // Full width: equal columns that wrap long labels instead of running off a small screen.
+  const fill = className?.includes("w-full");
   return (
-    <div className={cn("no-scrollbar inline-flex max-w-full min-w-0 overflow-x-auto rounded-xl bg-surface-2 p-1", className)}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "shrink-0 rounded-lg font-semibold transition-colors",
-            size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm",
-            value === o.value ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div
+      role="radiogroup"
+      className={cn(
+        "rounded-xl bg-surface-2 p-1",
+        fill ? "grid auto-cols-fr grid-flow-col gap-0.5" : "no-scrollbar inline-flex max-w-full min-w-0 overflow-x-auto",
+        className,
+      )}
+    >
+      {options.map((o) => {
+        const active = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "relative rounded-lg font-semibold transition-colors",
+              fill ? "min-w-0 px-1.5 leading-tight text-balance" : "shrink-0",
+              size === "sm" ? "px-2.5 py-1 text-xs" : fill ? "min-h-9 py-1.5 text-[13px]" : "px-3.5 py-1.5 text-sm",
+              active ? "text-text" : "text-muted hover:text-text",
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId={pillId}
+                className="absolute inset-0 rounded-lg bg-surface shadow-sm"
+                transition={{ type: "spring", stiffness: 500, damping: 38 }}
+              />
+            )}
+            <span className="relative">{o.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -205,7 +238,12 @@ export function Avatar({ name, color, size = "md", className }: { name: string; 
 export function Progress({ value, tone = "success", className }: { value: number; tone?: Tone; className?: string }) {
   return (
     <div className={cn("h-2 overflow-hidden rounded-full bg-surface-2", className)}>
-      <div className={cn("h-full rounded-full transition-[width] duration-500", toneBg[tone])} style={{ width: `${Math.max(0, Math.min(100, value * 100))}%` }} />
+      <motion.div
+        className={cn("h-full rounded-full", toneBg[tone])}
+        initial={{ width: 0 }}
+        animate={{ width: `${Math.max(0, Math.min(100, value * 100))}%` }}
+        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+      />
     </div>
   );
 }

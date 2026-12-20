@@ -1,5 +1,6 @@
 import { day, money } from "../format";
 import { useDb, uid } from "../store/db";
+import { insertRow, updateRow } from "../store/write";
 import { cashSummary } from "../domain/analytics";
 import type { CashClosing, Expense, ExpenseCategory } from "../domain/types";
 import { audit, currentUser, latency, ServiceError } from "./base";
@@ -15,12 +16,9 @@ export const EXPENSE_CATEGORY_LABEL: Record<ExpenseCategory, string> = {
 export const cashService = {
   async setBase(date: string, routeId: string, amount: number) {
     await latency();
-    const exists = useDb.getState().cashBases.some((b) => b.date === date && b.routeId === routeId);
-    useDb.setState((s) => ({
-      cashBases: exists
-        ? s.cashBases.map((b) => (b.date === date && b.routeId === routeId ? { ...b, amount } : b))
-        : [...s.cashBases, { id: uid("base"), date, routeId, amount }],
-    }));
+    const existing = useDb.getState().cashBases.find((b) => b.date === date && b.routeId === routeId);
+    if (existing) updateRow("cashBases", existing.id, { amount });
+    else insertRow("cashBases", { id: uid("base"), date, routeId, amount });
   },
 
   async addExpense(input: { date: string; routeId: string; category: ExpenseCategory; concept: string; amount: number }): Promise<Expense> {
@@ -34,7 +32,7 @@ export const cashService = {
       collectorId: route?.collectorId ?? user.id,
       createdAt: new Date().toISOString(),
     };
-    useDb.setState((s) => ({ expenses: [...s.expenses, expense] }));
+    insertRow("expenses", expense);
     audit("expense.create", expense.id, `Registró gasto "${input.concept}" por ${money(input.amount)}`);
     return expense;
   },
@@ -64,7 +62,7 @@ export const cashService = {
       closedAt: new Date().toISOString(),
       closedBy: user.id,
     };
-    useDb.setState((s) => ({ cashClosings: [...s.cashClosings, closing] }));
+    insertRow("cashClosings", closing);
     audit("cash.close", closing.id, `Cerró caja ${route?.name} del ${day(date)} con diferencia ${money(closing.difference)}`);
     return closing;
   },

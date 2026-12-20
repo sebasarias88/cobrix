@@ -6,7 +6,7 @@ import { AlertTriangle, Bell, BellRing, CalendarClock, CheckCheck, HandCoins, Re
 import { useNotifications } from "@/lib/hooks";
 import { notificationService } from "@/lib/services";
 import type { NotificationKind } from "@/lib/domain/notifications";
-import { isIos, isStandalone, notificationPermission, requestNotificationPermission, showLocalNotification } from "@/lib/push";
+import { isIos, isStandalone, notificationPermission, requestNotificationPermission, showLocalNotification, subscribeToPush } from "@/lib/push";
 import { ago, cn } from "@/lib/format";
 import { Button, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/overlay";
@@ -73,13 +73,14 @@ export default function NotificationsPage() {
           </p>
         </div>
         {permission === "granted" ? (
-          <Button variant="outline" onClick={test}>Probar aviso</Button>
+          <Button variant="outline" onClick={() => { subscribeToPush().catch(() => undefined); test(); }}>Probar aviso</Button>
         ) : permission === "default" ? (
           <Button
             onClick={async () => {
               const p = await requestNotificationPermission();
               setPermission(p);
               if (p === "granted") {
+                subscribeToPush().catch(() => undefined);
                 toast("Notificaciones activadas");
                 setTimeout(test, 600);
               }
@@ -93,7 +94,7 @@ export default function NotificationsPage() {
       {items.length === 0 ? (
         <EmptyState icon={<Bell className="size-6" />} title="Sin novedades" description="Aquí verás los cobros del día, clientes en mora y alertas de caja." />
       ) : (
-        <Card className="divide-y divide-line overflow-hidden">
+        <Card className="stagger divide-y divide-line overflow-hidden">
           {items.map((n) => {
             const Icon = ICON[n.kind];
             return (

@@ -8,12 +8,12 @@ import { useDb } from "@/lib/store/db";
 import { useData, useVisibleRoutes } from "@/lib/hooks";
 import { loanService } from "@/lib/services";
 import { SCORE_META, type LoanTermsInput } from "@/lib/domain/loan-math";
-import type { LoanFrequency } from "@/lib/domain/types";
+import type { InterestType, LoanFrequency } from "@/lib/domain/types";
 import { cn, fullName, money } from "@/lib/format";
 import { Avatar, Badge, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { toast, toastError } from "@/components/ui/overlay";
 import { BackLink } from "@/components/ui/BackLink";
-import { LoanTermsEditor, QuotePanel, useQuote } from "@/features/loans/LoanTermsEditor";
+import { defaultTerms, LoanTermsEditor, QuotePanel, useQuote } from "@/features/loans/LoanTermsEditor";
 
 function NewLoanInner() {
   const params = useSearchParams();
@@ -25,15 +25,15 @@ function NewLoanInner() {
   const [query, setQuery] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
-  const [terms, setTerms] = useState<LoanTermsInput>({
-    principal: Number(params.get("principal")) || 500_000,
-    interestRate: Number(params.get("rate")) || org.defaultInterestRate,
-    frequency: (params.get("freq") as LoanFrequency) || org.defaultFrequency,
-    installmentsCount: Number(params.get("n")) || org.defaultInstallments,
-    startDate: today,
-    skipSundays: org.skipSundays,
-    skipHolidays: org.skipHolidays,
-  });
+  const [terms, setTerms] = useState<LoanTermsInput>(() =>
+    defaultTerms(org, today, {
+      principal: Number(params.get("principal")) || 300_000,
+      ...(params.get("type") ? { interestType: params.get("type") as InterestType } : {}),
+      ...(params.get("rate") ? { interestRate: Number(params.get("rate")) } : {}),
+      ...(params.get("freq") ? { frequency: params.get("freq") as LoanFrequency } : {}),
+      ...(params.get("n") ? { installmentsCount: Number(params.get("n")) } : {}),
+    }),
+  );
   const quote = useQuote(terms);
 
   const eligible = useMemo(() => {

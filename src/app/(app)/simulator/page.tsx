@@ -8,24 +8,17 @@ import { useCurrentUser, useToday } from "@/lib/hooks";
 import { can } from "@/lib/domain/permissions";
 import type { LoanTermsInput } from "@/lib/domain/loan-math";
 import { Button, Card, PageHeader } from "@/components/ui/primitives";
-import { LoanTermsEditor, QuotePanel, useQuote } from "@/features/loans/LoanTermsEditor";
+import { defaultTerms, LoanTermsEditor, QuotePanel, useQuote } from "@/features/loans/LoanTermsEditor";
 
 export default function SimulatorPage() {
   const org = useDb((s) => s.organization);
   const today = useToday();
   const user = useCurrentUser();
-  const [terms, setTerms] = useState<LoanTermsInput>({
-    principal: 500_000,
-    interestRate: org.defaultInterestRate,
-    frequency: org.defaultFrequency,
-    installmentsCount: org.defaultInstallments,
-    startDate: today,
-    skipSundays: org.skipSundays,
-    skipHolidays: org.skipHolidays,
-  });
+  const [terms, setTerms] = useState<LoanTermsInput>(() => defaultTerms(org, today, { principal: 500_000 }));
   const quote = useQuote(terms);
   const qs = new URLSearchParams({
     principal: String(terms.principal),
+    type: terms.interestType,
     rate: String(terms.interestRate),
     freq: terms.frequency,
     n: String(terms.installmentsCount),
