@@ -134,11 +134,15 @@ export function isHoliday(key: string): boolean {
   return Boolean(holidayOn(key));
 }
 
+export function isSaturday(key: string): boolean {
+  return fromDateKey(key).getDay() === 6;
+}
+
 /** Moves a date forward until it lands on a collectable day. */
-export function nextCollectableDay(key: string, skipSundays: boolean, skipHolidays: boolean): string {
+export function nextCollectableDay(key: string, skipSundays: boolean, skipHolidays: boolean, skipSaturdays = false): string {
   let cur = key;
   for (let guard = 0; guard < 10; guard++) {
-    if ((skipSundays && isSunday(cur)) || (skipHolidays && isHoliday(cur))) {
+    if ((skipSundays && isSunday(cur)) || (skipSaturdays && isSaturday(cur)) || (skipHolidays && isHoliday(cur))) {
       cur = addDays(cur, 1);
     } else {
       return cur;

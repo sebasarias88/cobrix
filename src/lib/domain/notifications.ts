@@ -1,7 +1,7 @@
 import { addDays, dateKeyOf, diffDays } from "./calendar";
 import { collectionList, isCollectableDay, type DataIndex } from "./analytics";
 import type { User } from "./types";
-import type { DbTables } from "../store/db";
+import type { DbTables } from "../store/tables";
 
 export type NotificationKind = "due_today" | "overdue" | "promise" | "renewal" | "cash_pending" | "cash_difference" | "voided";
 

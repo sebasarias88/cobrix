@@ -1,16 +1,28 @@
 # Cobrix
 
-Sistema para prestamistas: clientes, préstamos, rutas de cobro, caja diaria, reportes y exportación de datos. Pensado primero para el celular (PWA instalable) y también usable en computador.
+Sistema para prestamistas: clientes, préstamos con interés configurable, cobro del día por rutas, prendas con fotos, caja, capital, ganancias y notificaciones. Funciona primero en el celular (PWA instalable, también sin internet) y se ve bien en computador.
 
-> **Estado actual: demo solo front-end.** Todo funciona en el navegador con datos de ejemplo guardados en `localStorage`. No hay servidor ni base de datos todavía.
+- **Modo real**: cada prestamista tiene su propia base de datos en Supabase y sus fotos en un bucket privado de R2. La guía está en [docs/PUESTA-EN-MARCHA.md](docs/PUESTA-EN-MARCHA.md).
+- **Modo demo**: sin servidor, con datos de ejemplo. Arranca solo si no hay Supabase configurado, o con `NEXT_PUBLIC_DEMO_MODE=true`.
+
+## Préstamos
+- **Tipo de interés**:
+  - Fijo sobre el total: 300.000 al 20% = 4 cuotas de 90.000.
+  - Solo intereses: se paga el interés cada periodo y el capital al final.
+  - Cuota fija tipo banco.
+- **Frecuencia**: diaria, semanal, quincenal o mensual, con el número de cuotas que se quiera.
+- **Días sin cobro**: sábados, domingos y festivos de Colombia.
+- **Recargo por mora** opcional: valor fijo o % por día, con días de gracia.
+- **Abonos parciales**, renovación cruzando el saldo, anulación con motivo y "dar por perdido".
+- **Préstamos que vienen de la libreta** se cargan con lo que ya pagó el cliente.
 
 ## Cómo correrlo
 
 ```bash
-yarn install
-yarn dev          # http://localhost:3000
-yarn build && yarn start   # modo producción (activa el service worker / PWA)
-yarn icons        # regenera los íconos PWA desde el logo
+pnpm install
+pnpm dev          # http://localhost:3000
+pnpm build && pnpm start   # modo producción (activa el service worker / PWA)
+pnpm icons        # regenera los íconos PWA desde el logo
 ```
 
 Para mostrarlo en el celular del cliente: despliega en Vercel (`vercel` o conectando el repo) y abre la URL. En Android aparece "Instalar app"; en iPhone, Safari → Compartir → Agregar a inicio.

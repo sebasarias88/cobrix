@@ -1,5 +1,5 @@
 import { addDays, addMonths, dateKeyOf, diffDays, nextCollectableDay } from "./calendar";
-import type { ClientScore, Installment, Loan, LoanFrequency, Payment } from "./types";
+import type { ClientScore, Installment, InterestType, LateFeeMode, Loan, LoanFrequency, Payment, PaymentKind } from "./types";
 
 export const FREQUENCY_LABEL: Record<LoanFrequency, string> = {
   daily: "Diario",
@@ -15,14 +15,32 @@ export const FREQUENCY_UNIT: Record<LoanFrequency, [string, string]> = {
   monthly: ["mes", "meses"],
 };
 
+export const INTEREST_TYPE_META: Record<InterestType, { label: string; short: string; rateHint: string }> = {
+  flat: { label: "Interés fijo", short: "Fijo", rateHint: "sobre todo el préstamo" },
+  interest_only: { label: "Solo intereses", short: "Intereses", rateHint: "cada periodo; el capital al final" },
+  amortized: { label: "Cuota fija (banco)", short: "Amortizado", rateHint: "por periodo sobre el saldo" },
+};
+
+export const LATE_FEE_LABEL: Record<LateFeeMode, string> = {
+  none: "Sin recargo",
+  fixed_per_day: "Valor fijo por día",
+  percent_per_day: "% por día sobre lo atrasado",
+};
+
 export interface LoanTermsInput {
   principal: number;
+  interestType: InterestType;
   interestRate: number;
   frequency: LoanFrequency;
   installmentsCount: number;
   startDate: string;
   skipSundays: boolean;
+  skipSaturdays: boolean;
   skipHolidays: boolean;
+  // Late charge (does not change the installments; used when the client falls behind).
+  lateFeeMode?: LateFeeMode;
+  lateFeeValue?: number;
+  graceDays?: number;
 }
 
 export interface LoanQuote {
@@ -42,6 +60,7 @@ function roundTo(value: number, step: number) {
 
 export function buildSchedule(input: LoanTermsInput, installmentAmount: number, totalAmount: number): Installment[] {
   const { frequency, installmentsCount: n, startDate, skipSundays, skipHolidays } = input;
+  const skipSaturdays = input.skipSaturdays ?? false;
   const schedule: Installment[] = [];
   let lastDue = startDate;
 
@@ -61,8 +80,8 @@ export function buildSchedule(input: LoanTermsInput, installmentAmount: number, 
         base = addMonths(startDate, i);
         break;
     }
-    let due = nextCollectableDay(base, skipSundays, skipHolidays);
-    if (due <= lastDue) due = nextCollectableDay(addDays(lastDue, 1), skipSundays, skipHolidays);
+    let due = nextCollectableDay(base, skipSundays, skipHolidays, skipSaturdays);
+    if (due <= lastDue) due = nextCollectableDay(addDays(lastDue, 1), skipSundays, skipHolidays, skipSaturdays);
     lastDue = due;
     const amount = i === n ? totalAmount - installmentAmount * (n - 1) : installmentAmount;
     schedule.push({ number: i, dueDate: due, amount });
@@ -86,14 +105,32 @@ function dailyIrr(principal: number, startDate: string, schedule: Installment[])
   return (lo + hi) / 2;
 }
 
-export function quoteLoan(input: LoanTermsInput): LoanQuote {
-  const principal = Math.max(0, Math.round(input.principal));
-  const n = Math.max(1, Math.round(input.installmentsCount));
-  const totalAmount = Math.round(principal * (1 + input.interestRate / 100));
-
+/** Total to collect and the regular installment for each interest type. The last installment absorbs rounding. */
+export function loanTotals(principal: number, rate: number, n: number, type: InterestType = "flat") {
+  const r = Math.max(0, rate) / 100;
+  if (type === "interest_only") {
+    const interest = roundTo(principal * r, 100);
+    return { totalAmount: principal + interest * n, installmentAmount: interest };
+  }
+  if (type === "amortized") {
+    const exact = r === 0 ? principal / n : (principal * r) / (1 - Math.pow(1 + r, -n));
+    const totalAmount = Math.round(exact * n);
+    let installmentAmount = roundTo(exact, 100);
+    const last = totalAmount - installmentAmount * (n - 1);
+    if (last <= 0 || last > installmentAmount * 1.5) installmentAmount = Math.floor(totalAmount / n);
+    return { totalAmount, installmentAmount };
+  }
+  const totalAmount = Math.round(principal * (1 + r));
   let installmentAmount = roundTo(totalAmount / n, 100);
   const last = totalAmount - installmentAmount * (n - 1);
   if (last <= 0 || last > installmentAmount * 1.5) installmentAmount = Math.floor(totalAmount / n);
+  return { totalAmount, installmentAmount };
+}
+
+export function quoteLoan(input: LoanTermsInput): LoanQuote {
+  const principal = Math.max(0, Math.round(input.principal));
+  const n = Math.max(1, Math.round(input.installmentsCount));
+  const { totalAmount, installmentAmount } = loanTotals(principal, input.interestRate, n, input.interestType ?? "flat");
 
   const schedule = buildSchedule({ ...input, principal, installmentsCount: n }, installmentAmount, totalAmount);
   const lastDueDate = schedule[schedule.length - 1]?.dueDate ?? input.startDate;
@@ -113,7 +150,15 @@ export function quoteLoan(input: LoanTermsInput): LoanQuote {
 
 // ---------- Loan state ----------
 
-export type LoanHealth = "current" | "late" | "default" | "paid" | "renewed" | "cancelled";
+export type LoanHealth = "current" | "late" | "default" | "paid" | "renewed" | "cancelled" | "written_off";
+
+/** Late charge for one overdue installment, after the grace days. */
+export function lateFeeFor(loan: Pick<Loan, "lateFeeMode" | "lateFeeValue" | "graceDays">, overdueAmount: number, daysLate: number): number {
+  const days = daysLate - (loan.graceDays ?? 0);
+  if (days <= 0 || !loan.lateFeeMode || loan.lateFeeMode === "none") return 0;
+  if (loan.lateFeeMode === "fixed_per_day") return loan.lateFeeValue * days;
+  return (overdueAmount * loan.lateFeeValue * days) / 100;
+}
 
 export interface LoanState {
   paid: number;
@@ -129,6 +174,9 @@ export interface LoanState {
   principalOutstanding: number;
   interestEarned: number;
   capitalRecovered: number;
+  lateFeeAccrued: number; // late charge generated so far by overdue installments
+  lateFeePaid: number;
+  lateFeeDue: number;
   health: LoanHealth;
   lastPaymentAt: string | null;
 }
@@ -143,7 +191,9 @@ export function computeLoanState(
   asOf: string,
   lateThreshold = 3,
 ): LoanState {
-  const pays = validPayments(loanPayments).filter((p) => dateKeyOf(p.paidAt) <= asOf);
+  const valid = validPayments(loanPayments).filter((p) => dateKeyOf(p.paidAt) <= asOf);
+  const pays = valid.filter((p) => p.kind !== "late_fee");
+  const lateFeePaid = valid.filter((p) => p.kind === "late_fee").reduce((s, p) => s + p.amount, 0);
   const paid = Math.min(loan.totalAmount, pays.reduce((s, p) => s + p.amount, 0));
   const balance = Math.max(0, loan.totalAmount - paid);
 
@@ -154,6 +204,7 @@ export function computeLoanState(
   let dueToday = 0;
   let firstUncovered: Installment | null = null;
   let firstUncoveredRemaining = 0;
+  let lateFeeAccrued = 0;
 
   for (const inst of loan.schedule) {
     const before = cumulative;
@@ -166,7 +217,10 @@ export function computeLoanState(
       firstUncoveredRemaining = remaining;
     }
     if (inst.dueDate <= asOf) expectedByNow += inst.amount;
-    if (remaining > 0 && inst.dueDate < asOf) overdueCount++;
+    if (remaining > 0 && inst.dueDate < asOf) {
+      overdueCount++;
+      lateFeeAccrued += lateFeeFor(loan, remaining, diffDays(asOf, inst.dueDate));
+    }
     if (inst.dueDate === asOf) dueToday += remaining;
   }
 
@@ -177,11 +231,13 @@ export function computeLoanState(
   let health: LoanHealth;
   if (loan.status === "renewed") health = "renewed";
   else if (loan.status === "cancelled") health = "cancelled";
+  else if (loan.status === "written_off") health = "written_off";
   else if (balance <= 0 || loan.status === "paid") health = "paid";
   else if (overdueCount >= lateThreshold) health = "default";
   else if (overdueCount > 0) health = "late";
   else health = "current";
 
+  lateFeeAccrued = roundTo(lateFeeAccrued, 100);
   const lastPayment = pays.reduce<string | null>((acc, p) => (!acc || p.paidAt > acc ? p.paidAt : acc), null);
 
   return {
@@ -200,13 +256,17 @@ export function computeLoanState(
     principalOutstanding: Math.round(balance * ratio),
     interestEarned: Math.round(paid * (1 - ratio)),
     capitalRecovered: Math.round(paid * ratio),
+    lateFeeAccrued,
+    lateFeePaid,
+    lateFeeDue: Math.max(0, lateFeeAccrued - lateFeePaid),
     health,
     lastPaymentAt: lastPayment,
   };
 }
 
-/** Breakdown of a single payment into capital and interest using the loan's ratio. */
-export function splitPayment(loan: Loan, amount: number) {
+/** Breakdown of a single payment into capital and interest using the loan's ratio. Late fees are all profit. */
+export function splitPayment(loan: Loan, amount: number, kind?: PaymentKind) {
+  if (kind === "late_fee") return { capital: 0, interest: amount };
   const ratio = loan.totalAmount > 0 ? loan.principal / loan.totalAmount : 1;
   const capital = Math.round(amount * ratio);
   return { capital, interest: amount - capital };
@@ -288,4 +348,10 @@ export const HEALTH_META: Record<LoanHealth, { label: string; tone: "success" | 
   paid: { label: "Pagado", tone: "info" },
   renewed: { label: "Renovado", tone: "neutral" },
   cancelled: { label: "Anulado", tone: "neutral" },
+  written_off: { label: "Perdido", tone: "danger" },
 };
+
+/** Payments that mean cash coming in today (renewal crossings and pre-Cobrix balances are not). */
+export function isCashIn(p: Pick<Payment, "kind">) {
+  return p.kind !== "renewal" && p.kind !== "opening";
+}

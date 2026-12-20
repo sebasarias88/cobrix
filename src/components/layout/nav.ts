@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bell, Calculator, HandCoins, LayoutDashboard, Map, Settings, ShieldCheck, Users, Wallet, Landmark,
+  BarChart3, Bell, Calculator, FileSpreadsheet, PiggyBank, HandCoins, LayoutDashboard, Map, Settings, ShieldCheck, Users, Wallet, Landmark,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/lib/domain/types";
@@ -22,9 +22,11 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/loans", label: "Préstamos", icon: Landmark, roles: MGMT, group: "main" },
   { href: "/cash", label: "Caja", icon: Wallet, roles: ALL, group: "manage" },
   { href: "/routes", label: "Rutas y cobradores", icon: Map, roles: MGMT, group: "manage" },
+  { href: "/capital", label: "Capital y ganancias", icon: PiggyBank, roles: MGMT, group: "manage" },
   { href: "/reports", label: "Reportes", icon: BarChart3, roles: MGMT, group: "manage" },
   { href: "/simulator", label: "Simulador", icon: Calculator, roles: ALL, group: "manage" },
   { href: "/notifications", label: "Notificaciones", icon: Bell, roles: ALL, group: "system" },
+  { href: "/import", label: "Pasar libretas", icon: FileSpreadsheet, roles: MGMT, group: "system" },
   { href: "/audit", label: "Auditoría", icon: ShieldCheck, roles: MGMT, group: "system" },
   { href: "/settings", label: "Configuración", icon: Settings, roles: ALL, group: "system" },
 ];

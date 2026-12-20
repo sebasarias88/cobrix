@@ -14,6 +14,8 @@ import { Avatar, Badge, Button, Card, CardHeader, EmptyState, KeyValue, Segmente
 import { toast, toastError } from "@/components/ui/overlay";
 import { BackLink } from "@/components/ui/BackLink";
 import { MapView } from "@/components/map/MapView";
+import { ClientFilesCard } from "@/features/files/ClientFilesCard";
+import { CollateralCard } from "@/features/files/CollateralCard";
 import { LoanCard, PaymentList } from "@/features/loans/LoanBits";
 import { WhatsAppIcon } from "@/features/collect/PaymentSheets";
 
@@ -167,7 +169,7 @@ export default function ClientDetailPage() {
               </div>
               {client.location && (
                 <div className="p-3 pt-1">
-                  <MapView height={180} markers={[{ id: client.id, position: client.location, color: route?.color ?? "#2ec4a6", size: 10 }]} />
+                  <MapView height={180} markers={[{ id: client.id, position: client.location, color: route?.color ?? "#7cb518", size: 10 }]} />
                   <a className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-jade" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${client.location.lat},${client.location.lng}`}>
                     <MapPinned className="size-4" /> Cómo llegar
                   </a>
@@ -192,6 +194,8 @@ export default function ClientDetailPage() {
                 {client.notes && <p className="rounded-xl bg-sky-soft px-3 py-2 text-sm text-sky">{client.notes}</p>}
               </div>
             </Card>
+            <ClientFilesCard clientId={client.id} canEdit={can(user, "clients.edit") || can(user, "payments.create")} />
+            <CollateralCard clientId={client.id} canEdit={can(user, "payments.create")} />
             {can(user, "clients.edit") && (
               <Button
                 variant="ghost"

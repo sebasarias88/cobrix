@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Banknote, Download, Landmark, MapPin, Share2 } from "lucide-react";
 import { toPng } from "html-to-image";
@@ -299,7 +300,7 @@ export function ReceiptSheet({ payment, open, onClose }: { payment: Payment | nu
         <p className="mt-1 text-xs text-muted">{dateTime(payment.paidAt)}</p>
         <div className="my-5 text-center">
           <p className="text-sm text-muted">Valor pagado</p>
-          <p className="amount text-4xl font-bold text-jade">{money(payment.amount)}</p>
+          <Fit className="amount text-4xl font-bold text-jade">{money(payment.amount)}</Fit>
           {payment.voided && <Badge tone="danger" className="mt-2">Anulado</Badge>}
         </div>
         <div className="divide-y divide-line border-t border-line">

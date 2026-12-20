@@ -22,7 +22,7 @@ export default function MorePage() {
           <p className="text-sm text-muted">{ROLE_LABEL[user.role]}</p>
         </div>
       </Card>
-      <Card className="divide-y divide-line overflow-hidden">
+      <Card className="stagger divide-y divide-line overflow-hidden">
         {items.map((i) => (
           <Link key={i.href} href={i.href} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2/60">
             <i.icon className="size-5 text-muted" />

@@ -36,7 +36,7 @@ export default function LeafletMap({ markers, center, path, height = 320, onPick
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <FitBounds markers={markers} center={center} />
         {onPick && <PickHandler onPick={onPick} />}
-        {path && path.length > 1 && <Polyline positions={path.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#2ec4a6", weight: 3, opacity: 0.8, dashArray: "6 6" }} />}
+        {path && path.length > 1 && <Polyline positions={path.map((p) => [p.lat, p.lng])} pathOptions={{ color: "#7cb518", weight: 3, opacity: 0.8, dashArray: "6 6" }} />}
         {markers.map((m) => (
           <CircleMarker
             key={m.id}

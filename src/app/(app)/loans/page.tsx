@@ -80,7 +80,7 @@ export default function LoansPage() {
       {shown.length === 0 ? (
         <EmptyState icon={<Landmark className="size-6" />} title="Sin préstamos en esta vista" description="Cambia el filtro o crea un préstamo nuevo." />
       ) : (
-        <Card className="divide-y divide-line overflow-hidden">
+        <Card className="stagger divide-y divide-line overflow-hidden">
           <div className="hidden grid-cols-[90px_1.4fr_1fr_1fr_1.2fr_110px_20px] gap-3 px-4 py-2.5 text-xs font-semibold text-faint md:grid">
             <span>Código</span>
             <span>Cliente</span>
@@ -96,7 +96,7 @@ export default function LoansPage() {
               <Link
                 key={loan.id}
                 href={`/loans/${loan.id}`}
-                className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-surface-2/60 md:grid-cols-[90px_1.4fr_1fr_1fr_1.2fr_110px_20px]"
+                className="pressable grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-surface-2/60 md:grid-cols-[90px_1.4fr_1fr_1fr_1.2fr_110px_20px]"
               >
                 <span className="hidden text-sm font-semibold text-muted md:block">{loan.code}</span>
                 <span className="min-w-0">

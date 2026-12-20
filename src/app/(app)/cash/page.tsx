@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, Plus, CheckCircle2, AlertTriangle, Pencil } from "lucide-react";
@@ -70,7 +71,7 @@ function CashInner() {
       />
 
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-        <div className="space-y-4">
+        <div className="stagger space-y-4">
           <Card className="p-4 sm:p-5">
             <div className="space-y-2.5">
               {formula.map(([label, value, sign]) => (
@@ -87,9 +88,11 @@ function CashInner() {
                   <span className="amount font-semibold">{money(value)}</span>
                 </div>
               ))}
-              <div className="flex items-end justify-between border-t border-line pt-3">
-                <span className="font-semibold">Efectivo que debe entregar</span>
-                <span className="amount text-3xl font-bold">{money(summary.expectedCash)}</span>
+              <div className="border-t border-line pt-3">
+                <span className="text-sm font-semibold text-muted">Efectivo que debe entregar</span>
+                <Fit className="amount mt-0.5 text-4xl font-bold">
+                  <CountUp value={summary.expectedCash} />
+                </Fit>
               </div>
               {summary.transfers > 0 && (
                 <p className="text-xs text-muted">Además recibió {money(summary.transfers)} por transferencia (no entra al efectivo).</p>
@@ -176,7 +179,7 @@ function CashInner() {
           </Card>
         </div>
 
-        <div className="space-y-4">
+        <div className="stagger space-y-4">
           <Card>
             <CardHeader title="Movimientos" subtitle={`${payments.length} pagos, ${disbursements.length} préstamos`} />
             <div className="max-h-[420px] divide-y divide-line overflow-y-auto px-4 pb-2 sm:px-5">

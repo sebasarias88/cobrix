@@ -21,6 +21,11 @@ const META: Record<AuditAction, { icon: typeof Ban; label: string; tone: string 
   "route.update": { icon: Map, label: "Ruta", tone: "bg-surface-2 text-muted" },
   "settings.update": { icon: Settings, label: "Configuración", tone: "bg-surface-2 text-muted" },
   "demo.reset": { icon: RefreshCcw, label: "Demo reiniciado", tone: "bg-surface-2 text-muted" },
+  "loan.write_off": { icon: Ban, label: "Préstamo perdido", tone: "bg-coral-soft text-coral" },
+  "collateral.update": { icon: ShieldCheck, label: "Prenda", tone: "bg-sky-soft text-sky" },
+  "file.upload": { icon: FilePlus2, label: "Documento", tone: "bg-surface-2 text-muted" },
+  "capital.create": { icon: Landmark, label: "Capital", tone: "bg-jade-soft text-jade-strong" },
+  "import.run": { icon: FilePlus2, label: "Importación", tone: "bg-surface-2 text-muted" },
 };
 
 type Filter = "all" | "sensitive" | "money";
@@ -75,7 +80,7 @@ export default function AuditPage() {
       {entries.length === 0 ? (
         <EmptyState title="Sin registros" description="Cuando alguien registre pagos, préstamos o cambios, aparecerán aquí." />
       ) : (
-        <Card className="divide-y divide-line">
+        <Card className="stagger divide-y divide-line">
           {entries.map((e) => {
             const m = META[e.action];
             const u = idx.userById.get(e.userId);

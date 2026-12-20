@@ -1,22 +1,48 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import { useMemo } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useDb } from "@/lib/store/db";
-import { FREQUENCY_LABEL, FREQUENCY_UNIT, quoteLoan, type LoanQuote, type LoanTermsInput } from "@/lib/domain/loan-math";
+import { FREQUENCY_LABEL, FREQUENCY_UNIT, INTEREST_TYPE_META, LATE_FEE_LABEL, quoteLoan, type LoanQuote, type LoanTermsInput } from "@/lib/domain/loan-math";
 import { holidayOn } from "@/lib/domain/calendar";
-import type { LoanFrequency } from "@/lib/domain/types";
+import type { InterestType, LateFeeMode, LoanFrequency, Organization } from "@/lib/domain/types";
 import { cn, day, money, pct } from "@/lib/format";
 import { Card, Field, Input, Segmented, Switch } from "@/components/ui/primitives";
 import { MoneyInput, QuickAmounts } from "@/components/ui/overlay";
 
-export const PRESETS: { label: string; frequency: LoanFrequency; installmentsCount: number; interestRate: number }[] = [
-  { label: "Diario, 24 cuotas, 20%", frequency: "daily", installmentsCount: 24, interestRate: 20 },
-  { label: "Diario, 30 cuotas, 20%", frequency: "daily", installmentsCount: 30, interestRate: 20 },
-  { label: "Semanal, 8 cuotas, 20%", frequency: "weekly", installmentsCount: 8, interestRate: 20 },
-  { label: "Quincenal, 4 cuotas, 20%", frequency: "biweekly", installmentsCount: 4, interestRate: 20 },
-  { label: "Mensual, 3 cuotas, 30%", frequency: "monthly", installmentsCount: 3, interestRate: 30 },
+export const PRESETS: { label: string; interestType: InterestType; frequency: LoanFrequency; installmentsCount: number; interestRate: number }[] = [
+  { label: "Semanal, 4 cuotas, 20%", interestType: "flat", frequency: "weekly", installmentsCount: 4, interestRate: 20 },
+  { label: "Diario, 24 cuotas, 20%", interestType: "flat", frequency: "daily", installmentsCount: 24, interestRate: 20 },
+  { label: "Quincenal, 2 cuotas, 20%", interestType: "flat", frequency: "biweekly", installmentsCount: 2, interestRate: 20 },
+  { label: "Mensual, 1 cuota, 20%", interestType: "flat", frequency: "monthly", installmentsCount: 1, interestRate: 20 },
+  { label: "Solo intereses, 10% mensual", interestType: "interest_only", frequency: "monthly", installmentsCount: 3, interestRate: 10 },
 ];
+
+/** Starting terms for a new loan, from the business defaults. */
+export function defaultTerms(org: Organization, startDate: string, overrides: Partial<LoanTermsInput> = {}): LoanTermsInput {
+  return {
+    principal: 300_000,
+    interestType: org.defaultInterestType ?? "flat",
+    interestRate: org.defaultInterestRate,
+    frequency: org.defaultFrequency,
+    installmentsCount: org.defaultInstallments,
+    startDate,
+    skipSundays: org.skipSundays,
+    skipSaturdays: org.skipSaturdays ?? false,
+    skipHolidays: org.skipHolidays,
+    lateFeeMode: org.defaultLateFeeMode ?? "none",
+    lateFeeValue: org.defaultLateFeeValue ?? 0,
+    graceDays: org.defaultGraceDays ?? 0,
+    ...overrides,
+  };
+}
+
+const RATE_LABEL: Record<InterestType, string> = {
+  flat: "Interés total (%)",
+  interest_only: "Interés por periodo (%)",
+  amortized: "Interés por periodo (%)",
+};
 
 export function useQuote(terms: LoanTermsInput): LoanQuote {
   return useMemo(() => quoteLoan(terms), [terms]);
@@ -34,12 +60,12 @@ export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: 
         <span className="mb-1.5 block text-sm font-medium text-muted">Planes frecuentes</span>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
           {PRESETS.map((p) => {
-            const active = p.frequency === terms.frequency && p.installmentsCount === terms.installmentsCount && p.interestRate === terms.interestRate;
+            const active = p.interestType === terms.interestType && p.frequency === terms.frequency && p.installmentsCount === terms.installmentsCount && p.interestRate === terms.interestRate;
             return (
               <button
                 key={p.label}
                 type="button"
-                onClick={() => onChange({ ...terms, frequency: p.frequency, installmentsCount: p.installmentsCount, interestRate: p.interestRate })}
+                onClick={() => onChange({ ...terms, interestType: p.interestType, frequency: p.frequency, installmentsCount: p.installmentsCount, interestRate: p.interestRate })}
                 className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", active ? "border-jade bg-jade-soft text-jade-strong" : "border-line text-muted hover:text-text")}
               >
                 {p.label}
@@ -48,6 +74,14 @@ export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: 
           })}
         </div>
       </div>
+      <Field label="Cómo cobra el interés" hint={INTEREST_TYPE_META[terms.interestType].rateHint}>
+        <Segmented
+          className="w-full"
+          value={terms.interestType}
+          onChange={(v) => set("interestType", v)}
+          options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].short }))}
+        />
+      </Field>
       <Field label="Frecuencia de pago">
         <Segmented
           className="w-full"
@@ -57,7 +91,7 @@ export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: 
         />
       </Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Interés total (%)">
+        <Field label={RATE_LABEL[terms.interestType]}>
           <Input inputMode="decimal" type="number" min={0} max={200} step={1} value={terms.interestRate} onChange={(e) => set("interestRate", Math.max(0, Number(e.target.value)))} />
         </Field>
         <Field label={`Número de cuotas (${FREQUENCY_UNIT[terms.frequency][1]})`}>
@@ -69,8 +103,45 @@ export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: 
       </Field>
       <div className="divide-y divide-line rounded-xl border border-line px-3">
         <Switch checked={terms.skipSundays} onChange={(v) => set("skipSundays", v)} label="No cobrar domingos" description="Las cuotas que caen en domingo pasan al lunes" />
+        <Switch checked={terms.skipSaturdays} onChange={(v) => set("skipSaturdays", v)} label="No cobrar sábados" description="Las cuotas que caen en sábado pasan al siguiente día de cobro" />
         <Switch checked={terms.skipHolidays} onChange={(v) => set("skipHolidays", v)} label="No cobrar festivos" description="Festivos de Colombia calculados automáticamente" />
       </div>
+      <LateFeeEditor
+        mode={terms.lateFeeMode ?? "none"}
+        value={terms.lateFeeValue ?? 0}
+        graceDays={terms.graceDays ?? 0}
+        onChange={(p) => onChange({ ...terms, ...p })}
+      />
+    </div>
+  );
+}
+
+/** Late charge settings, shared by the loan form and the business settings. */
+export function LateFeeEditor({ mode, value, graceDays, onChange }: { mode: LateFeeMode; value: number; graceDays: number; onChange: (p: { lateFeeMode: LateFeeMode; lateFeeValue: number; graceDays: number }) => void }) {
+  return (
+    <div className="space-y-3 rounded-xl border border-line p-3">
+      <Field label="Recargo por mora">
+        <Segmented
+          className="w-full"
+          value={mode}
+          onChange={(v) => onChange({ lateFeeMode: v, lateFeeValue: value, graceDays })}
+          options={(Object.keys(LATE_FEE_LABEL) as LateFeeMode[]).map((m) => ({ value: m, label: m === "none" ? "No" : m === "fixed_per_day" ? "$ por día" : "% por día" }))}
+        />
+      </Field>
+      {mode !== "none" && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={mode === "fixed_per_day" ? "Valor por día" : "% por día"} hint={LATE_FEE_LABEL[mode]}>
+            {mode === "fixed_per_day" ? (
+              <MoneyInput value={value} onChange={(v) => onChange({ lateFeeMode: mode, lateFeeValue: v, graceDays })} />
+            ) : (
+              <Input inputMode="decimal" type="number" min={0} step={0.5} value={value} onChange={(e) => onChange({ lateFeeMode: mode, lateFeeValue: Math.max(0, Number(e.target.value)), graceDays })} />
+            )}
+          </Field>
+          <Field label="Días de gracia" hint="Antes de empezar a cobrar recargo">
+            <Input inputMode="numeric" type="number" min={0} max={60} value={graceDays} onChange={(e) => onChange({ lateFeeMode: mode, lateFeeValue: value, graceDays: Math.max(0, Math.round(Number(e.target.value))) })} />
+          </Field>
+        </div>
+      )}
     </div>
   );
 }
@@ -82,7 +153,7 @@ export function QuotePanel({ quote, principal, frequency, showSchedule = true, c
     <Card className={cn("overflow-hidden", className)}>
       <div className="p-4 sm:p-5">
         <p className="text-sm text-muted">Cuota {FREQUENCY_LABEL[frequency].toLowerCase()}</p>
-        <p className="amount text-4xl font-bold">{money(quote.installmentAmount)}</p>
+        <Fit className="amount text-4xl font-bold">{money(quote.installmentAmount)}</Fit>
         <p className="mt-1 text-sm text-muted">
           {quote.schedule.length} cuotas, la última el {day(quote.lastDueDate)} ({quote.termDays} días)
         </p>
