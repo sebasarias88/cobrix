@@ -6,7 +6,7 @@ import { INTEREST_TYPE_META } from "@/lib/domain/loan-math";
 import { LateFeeEditor } from "@/features/loans/LoanTermsEditor";
 
 import { useRef, useState } from "react";
-import { Download, MonitorSmartphone, Moon, RotateCcw, Share, Sun, Upload } from "lucide-react";
+import { Download, MonitorSmartphone, Moon, SunMoon, RotateCcw, Share, Sun, Upload } from "lucide-react";
 import { useDb } from "@/lib/store/db";
 import { useCurrentUser } from "@/lib/hooks";
 import { can } from "@/lib/domain/permissions";
@@ -76,9 +76,11 @@ export default function SettingsPage() {
           <Segmented
             value={theme}
             onChange={(v) => sessionService.setTheme(v)}
+            className="w-full"
             options={[
-              { value: "dark", label: <span className="flex items-center gap-1.5"><Moon className="size-4" /> Oscuro</span> },
-              { value: "light", label: <span className="flex items-center gap-1.5"><Sun className="size-4" /> Claro (para el sol)</span> },
+              { value: "system", label: <span className="flex items-center justify-center gap-1.5"><SunMoon className="size-4 shrink-0" /> Automático</span> },
+              { value: "light", label: <span className="flex items-center justify-center gap-1.5"><Sun className="size-4 shrink-0" /> Claro</span> },
+              { value: "dark", label: <span className="flex items-center justify-center gap-1.5"><Moon className="size-4 shrink-0" /> Oscuro</span> },
             ]}
           />
         </div>

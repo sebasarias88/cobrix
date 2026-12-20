@@ -1,8 +1,10 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import { Check, Navigation, Phone, Search, MapPinned, CalendarOff, Save, X } from "lucide-react";
 import { useCurrentUser, useData, useVisibleRoutes } from "@/lib/hooks";
 import { collectionList, isCollectableDay, type CollectionItem } from "@/lib/domain/analytics";
@@ -151,13 +153,14 @@ function CollectPageInner() {
 
       <Card className="mb-4 p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm text-muted">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm text-muted">
               {route.name}, {idx.userById.get(route.collectorId ?? "")?.name ?? "sin cobrador"}
             </p>
-            <p className="amount mt-1 text-3xl font-bold">
-              {money(collected)} <span className="text-base font-semibold text-faint">de {money(expected)}</span>
-            </p>
+            <Fit className="amount mt-1 text-3xl font-bold">
+              <CountUp value={collected} />
+            </Fit>
+            <p className="amount text-sm font-semibold text-faint">de {money(expected)}</p>
           </div>
           <div className="text-right">
             <p className="amount text-2xl font-bold">
@@ -222,27 +225,36 @@ function CollectPageInner() {
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {shown.map((item) => (
-            <CollectionCard
-              key={item.loan.id}
-              item={item}
-              position={ordered.indexOf(item) + 1}
-              busy={quickBusy === item.loan.id}
-              onQuickPay={() => quickPay(item)}
-              onPay={() => {
-                setPayLoan(item.loan);
-                setPayOpen(true);
-              }}
-              onMiss={() => {
-                setVisitLoan(item.loan);
-                setVisitOpen(true);
-              }}
-              onReceipt={(p) => {
-                setReceipt(p);
-                setReceiptOpen(true);
-              }}
-            />
-          ))}
+          <AnimatePresence mode="popLayout">
+            {shown.map((item, i) => (
+              <motion.div
+                key={item.loan.id}
+                layout
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i, 8) * 0.035, duration: 0.4, ease: [0.16, 1, 0.3, 1] } }}
+                exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
+              >
+                <CollectionCard
+                  item={item}
+                  position={ordered.indexOf(item) + 1}
+                  busy={quickBusy === item.loan.id}
+                  onQuickPay={() => quickPay(item)}
+                  onPay={() => {
+                    setPayLoan(item.loan);
+                    setPayOpen(true);
+                  }}
+                  onMiss={() => {
+                    setVisitLoan(item.loan);
+                    setVisitOpen(true);
+                  }}
+                  onReceipt={(p) => {
+                    setReceipt(p);
+                    setReceiptOpen(true);
+                  }}
+                />
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       )}
 
@@ -298,7 +310,7 @@ function CollectionCard({
           {status === "paid" ? <Check className="size-5" /> : position}
         </span>
         <div className="min-w-0 flex-1">
-          <Link href={`/clients/${client.id}`} className="block truncate font-semibold hover:underline">
+          <Link href={`/clients/${client.id}`} className="line-clamp-2 block font-semibold leading-snug break-words hover:underline">
             {fullName(client)}
           </Link>
           <p className="truncate text-sm text-muted">
@@ -314,10 +326,10 @@ function CollectionCard({
             {client.notes && <Badge tone="info">Nota</Badge>}
           </div>
         </div>
-        <div className="text-right">
+        <div className="shrink-0 text-right">
           <p className="text-xs text-muted">Cobrar</p>
-          <p className="amount text-lg font-bold">{money(Math.min(item.expectedToday, state.balance + item.paidToday) || quickAmount)}</p>
-          <p className="text-xs text-faint">Saldo {money(state.balance)}</p>
+          <p className="amount text-lg font-bold whitespace-nowrap">{money(Math.min(item.expectedToday, state.balance + item.paidToday) || quickAmount)}</p>
+          <p className="text-xs whitespace-nowrap text-faint">Saldo {money(state.balance)}</p>
         </div>
       </div>
 

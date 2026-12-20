@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import { useMemo } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useDb } from "@/lib/store/db";
@@ -152,7 +153,7 @@ export function QuotePanel({ quote, principal, frequency, showSchedule = true, c
     <Card className={cn("overflow-hidden", className)}>
       <div className="p-4 sm:p-5">
         <p className="text-sm text-muted">Cuota {FREQUENCY_LABEL[frequency].toLowerCase()}</p>
-        <p className="amount text-4xl font-bold">{money(quote.installmentAmount)}</p>
+        <Fit className="amount text-4xl font-bold">{money(quote.installmentAmount)}</Fit>
         <p className="mt-1 text-sm text-muted">
           {quote.schedule.length} cuotas, la última el {day(quote.lastDueDate)} ({quote.termDays} días)
         </p>

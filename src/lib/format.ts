@@ -17,7 +17,8 @@ const copFormatter = new Intl.NumberFormat("es-CO", {
 const numberFormatter = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0 });
 
 export function money(value: number): string {
-  return copFormatter.format(Math.round(value)).replace(/\s/g, " ");
+  // Non-breaking space: "$" and the number always stay on the same line.
+  return copFormatter.format(Math.round(value)).replace(/\s/g, "\u00a0");
 }
 
 /** Compact money: $1,2 M · $350 mil */
@@ -26,9 +27,9 @@ export function moneyShort(value: number): string {
   const sign = value < 0 ? "-" : "";
   if (abs >= 1_000_000) {
     const m = abs / 1_000_000;
-    return `${sign}$${m.toLocaleString("es-CO", { maximumFractionDigits: m >= 100 ? 0 : 1 })} M`;
+    return `${sign}$${m.toLocaleString("es-CO", { maximumFractionDigits: m >= 100 ? 0 : 1 })}\u00a0M`;
   }
-  if (abs >= 1_000) return `${sign}$${Math.round(abs / 1_000).toLocaleString("es-CO")} mil`;
+  if (abs >= 1_000) return `${sign}$${Math.round(abs / 1_000).toLocaleString("es-CO")}\u00a0mil`;
   return `${sign}$${Math.round(abs)}`;
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Bell, Calculator, HandCoins, LayoutDashboard, Menu, Plus, Receipt, UserPlus, Users, Wallet, Landmark, Moon, Sun, SunMoon, Repeat } from "lucide-react";
@@ -26,6 +27,7 @@ function isActive(pathname: string, href: string) {
 export function AppShell({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const org = useDb((s) => s.organization);
   const theme = useDb((s) => s.theme);
@@ -156,7 +158,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-5 pb-32 lg:px-8 lg:pb-12">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 pt-5 pb-32 lg:px-8 lg:pb-12">
+        <motion.div
+          key={pathname}
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        >
+          {children}
+        </motion.div>
+      </main>
 
       {/* Mobile bottom navigation */}
       <nav aria-label="Principal" className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),12px)] z-30 lg:hidden">
@@ -183,8 +194,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-current={active ? "page" : undefined}
                 className={cn("flex flex-col items-center gap-0.5 text-[11px] font-semibold", active ? "text-text" : "text-faint")}
               >
-                <span className={cn("flex h-8 w-12 items-center justify-center rounded-full transition-colors", active && "bg-text text-bg")}>
-                  <item.icon className="size-[20px]" />
+                <span className={cn("relative flex h-8 w-12 items-center justify-center rounded-full transition-colors", active && "text-bg")}>
+                  {active && (
+                    <motion.span
+                      layoutId="nav-pill"
+                      className="absolute inset-0 rounded-full bg-text"
+                      transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                    />
+                  )}
+                  <item.icon className="relative size-[20px]" />
                 </span>
                 {item.label}
               </Link>

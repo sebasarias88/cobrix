@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import { useMemo, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowDownLeft, ArrowUpRight, Plus } from "lucide-react";
@@ -53,7 +54,7 @@ export default function CapitalPage() {
         actions={<Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Movimiento</Button>}
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Capital propio" value={numbers.own} hint={`Metido ${money(numbers.injected)} · sacado ${money(numbers.withdrawn)}`} />
         <Stat label="En la calle" value={numbers.onStreet} hint="Capital prestado sin recuperar" />
         <Stat label="Ganancia acumulada" value={numbers.profit} hint="Intereses y recargos cobrados" tone="text-jade" />
@@ -62,7 +63,9 @@ export default function CapitalPage() {
 
       <Card className="p-4 sm:p-5">
         <p className="text-sm text-muted">Efectivo que debería tener (sin prestar)</p>
-        <p className="amount mt-1 text-3xl font-bold">{money(numbers.cash)}</p>
+        <Fit className="amount mt-1 text-3xl font-bold">
+          <CountUp value={numbers.cash} />
+        </Fit>
         <p className="mt-1 text-xs text-faint">Capital propio + ganancias − pérdidas − gastos ({money(numbers.expenses)}) − lo que está en la calle.</p>
       </Card>
 
@@ -99,7 +102,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: number; hint
   return (
     <Card className="p-4">
       <p className="text-sm text-muted">{label}</p>
-      <p className={`amount mt-1 text-xl font-bold sm:text-2xl ${tone ?? ""}`}>{money(value)}</p>
+      <Fit className={`amount mt-1 text-xl font-bold sm:text-2xl ${tone ?? ""}`}>{money(value)}</Fit>
       <p className="mt-1 text-xs text-faint">{hint}</p>
     </Card>
   );

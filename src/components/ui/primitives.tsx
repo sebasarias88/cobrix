@@ -1,7 +1,8 @@
 "use client";
 
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
+import { motion } from "motion/react";
 import { cn, initials } from "@/lib/format";
 
 // ---------- Button ----------
@@ -177,22 +178,45 @@ export function Switch({ checked, onChange, label, description }: { checked: boo
 // ---------- Segmented control ----------
 
 export function Segmented<T extends string>({ value, onChange, options, className, size = "md" }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string; size?: "sm" | "md" }) {
+  const pillId = useId();
+  // Full width: equal columns that wrap long labels instead of running off a small screen.
+  const fill = className?.includes("w-full");
   return (
-    <div className={cn("no-scrollbar inline-flex max-w-full min-w-0 overflow-x-auto rounded-xl bg-surface-2 p-1", className)}>
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={cn(
-            "shrink-0 rounded-lg font-semibold transition-colors",
-            size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm",
-            value === o.value ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div
+      role="radiogroup"
+      className={cn(
+        "rounded-xl bg-surface-2 p-1",
+        fill ? "grid auto-cols-fr grid-flow-col gap-0.5" : "no-scrollbar inline-flex max-w-full min-w-0 overflow-x-auto",
+        className,
+      )}
+    >
+      {options.map((o) => {
+        const active = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "relative rounded-lg font-semibold transition-colors",
+              fill ? "min-w-0 px-1.5 leading-tight text-balance" : "shrink-0",
+              size === "sm" ? "px-2.5 py-1 text-xs" : fill ? "min-h-9 py-1.5 text-[13px]" : "px-3.5 py-1.5 text-sm",
+              active ? "text-text" : "text-muted hover:text-text",
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId={pillId}
+                className="absolute inset-0 rounded-lg bg-surface shadow-sm"
+                transition={{ type: "spring", stiffness: 500, damping: 38 }}
+              />
+            )}
+            <span className="relative">{o.label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -214,7 +238,12 @@ export function Avatar({ name, color, size = "md", className }: { name: string; 
 export function Progress({ value, tone = "success", className }: { value: number; tone?: Tone; className?: string }) {
   return (
     <div className={cn("h-2 overflow-hidden rounded-full bg-surface-2", className)}>
-      <div className={cn("h-full rounded-full transition-[width] duration-500", toneBg[tone])} style={{ width: `${Math.max(0, Math.min(100, value * 100))}%` }} />
+      <motion.div
+        className={cn("h-full rounded-full", toneBg[tone])}
+        initial={{ width: 0 }}
+        animate={{ width: `${Math.max(0, Math.min(100, value * 100))}%` }}
+        transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+      />
     </div>
   );
 }

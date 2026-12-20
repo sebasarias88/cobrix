@@ -80,7 +80,7 @@ export default function AuditPage() {
       {entries.length === 0 ? (
         <EmptyState title="Sin registros" description="Cuando alguien registre pagos, préstamos o cambios, aparecerán aquí." />
       ) : (
-        <Card className="divide-y divide-line">
+        <Card className="stagger divide-y divide-line">
           {entries.map((e) => {
             const m = META[e.action];
             const u = idx.userById.get(e.userId);

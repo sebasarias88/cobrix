@@ -224,11 +224,11 @@ export function Select({ value, onChange, children, className, disabled, loading
         popover="auto"
         id={listId}
         onKeyDown={onListKey}
-        className="fixed m-0 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-1 text-text shadow-card"
+        className="fixed m-0 overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-1 text-text shadow-card"
         style={{ inset: "auto" }}
       >
         {withSearch && (
-          <div className="relative p-1">
+          <div className="sticky top-0 z-10 -mx-1 -mt-1 bg-surface p-2">
             <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
             <input
               ref={searchRef}
@@ -245,7 +245,7 @@ export function Select({ value, onChange, children, className, disabled, loading
             />
           </div>
         )}
-        <div role="listbox" id={`${listId}-box`} aria-label={aria["aria-label"]} className="overflow-y-auto overscroll-contain">
+        <div role="listbox" id={`${listId}-box`} aria-label={aria["aria-label"]}>
           {visible.length === 0 && <p className="px-3 py-3 text-sm text-muted">Sin resultados</p>}
           {visible.map((o, i) => {
             const isSel = o.value === value;

@@ -154,7 +154,30 @@ export default function RoutesPage() {
 
       <Card className="mt-5">
         <CardHeader title="Rendimiento de cobradores" subtitle="Mes en curso" />
-        <div className="overflow-x-auto px-4 pb-3 sm:px-5">
+        {/* Phones: one card per collector instead of a wide table. */}
+        <ul className="stagger divide-y divide-line px-4 pb-2 sm:hidden">
+          {performance.map((p) => (
+            <li key={p.user.id} className="py-3">
+              <div className="flex items-center gap-2">
+                <Avatar name={p.user.name} color={p.user.avatarColor} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{p.user.name}</span>
+                  <span className="block text-xs text-muted">{p.route?.name ?? "Sin ruta"}</span>
+                </span>
+                <Badge tone={p.effectiveness >= 85 ? "success" : p.effectiveness >= 70 ? "warning" : "danger"}>{pct(p.effectiveness, 0)}</Badge>
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                <dt className="text-muted">Recaudado</dt>
+                <dd className="amount text-right font-semibold">{money(p.collected)}</dd>
+                <dt className="text-muted">Pagos · visitas sin pago</dt>
+                <dd className="text-right">{p.payments} · {p.visitsWithoutPayment}</dd>
+                <dt className="text-muted">Diferencias de caja</dt>
+                <dd className={cn("amount text-right font-semibold", p.cashDifference < 0 ? "text-coral" : "text-muted")}>{money(p.cashDifference)}</dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto px-4 pb-3 sm:block sm:px-5">
           <table className="w-full min-w-[560px] text-sm">
             <thead>
               <tr className="text-left text-xs text-faint">

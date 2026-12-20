@@ -94,7 +94,7 @@ export default function NotificationsPage() {
       {items.length === 0 ? (
         <EmptyState icon={<Bell className="size-6" />} title="Sin novedades" description="Aquí verás los cobros del día, clientes en mora y alertas de caja." />
       ) : (
-        <Card className="divide-y divide-line overflow-hidden">
+        <Card className="stagger divide-y divide-line overflow-hidden">
           {items.map((n) => {
             const Icon = ICON[n.kind];
             return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -115,14 +116,16 @@ function LoanDetailInner() {
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
           <Card className="p-4 sm:p-5">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
+            <div className="flex items-end justify-between gap-4">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm text-muted">Saldo pendiente</p>
-                <p className="amount text-4xl font-bold">{money(state.balance)}</p>
+                <Fit className="amount text-4xl font-bold">
+                  <CountUp value={state.balance} />
+                </Fit>
               </div>
-              <div className="text-right">
+              <div className="min-w-0 shrink-0 text-right">
                 <p className="text-sm text-muted">Pagado</p>
-                <p className="amount text-2xl font-bold text-jade">{money(state.paid)}</p>
+                <p className="amount text-xl font-bold whitespace-nowrap text-jade sm:text-2xl">{money(state.paid)}</p>
               </div>
             </div>
             <Progress className="mt-4 h-2.5" value={state.progress} tone={state.health === "default" ? "danger" : state.health === "late" ? "warning" : "success"} />

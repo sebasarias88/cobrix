@@ -1,5 +1,6 @@
 "use client";
 
+import { CountUp, Fit } from "@/components/ui/motion";
 import Link from "next/link";
 import { useMemo } from "react";
 import { AlertTriangle, ArrowUpRight, Calculator, HandCoins, Landmark, RefreshCcw, UserPlus } from "lucide-react";
@@ -61,7 +62,7 @@ export default function DashboardPage() {
   const collectedToday = progress.reduce((s, p) => s + p.collected, 0);
 
   return (
-    <div className="space-y-5">
+    <div className="stagger space-y-5">
       <div>
         <p className="text-sm text-muted">{dayLong(today)}</p>
         <h1 className="font-display text-2xl font-bold sm:text-3xl">
@@ -80,11 +81,13 @@ export default function DashboardPage() {
       )}
 
       {/* Routes today: the signature view */}
-      <Card className="p-4 sm:p-6">
+      <Card className="glow-lime overflow-hidden p-4 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
+          <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
             <p className="text-sm text-muted">{isToday ? "Recaudo de hoy" : `Hoy no hay cobro. Así cerró el ${dayLong(refDay).toLowerCase()}`}</p>
-            <p className="amount mt-1 text-4xl font-bold sm:text-5xl">{money(collectedToday)}</p>
+            <Fit className="amount mt-1 text-4xl font-bold sm:text-5xl">
+              <CountUp value={collectedToday} />
+            </Fit>
             <p className="mt-1 text-sm text-muted">
               de {money(expectedToday)} programado, {todayMetrics.paymentsCount} pagos recibidos
             </p>
@@ -221,7 +224,7 @@ function Kpi({ label, value, hint, tone }: { label: string; value: string; hint:
   return (
     <Card className="p-4">
       <p className="text-sm text-muted">{label}</p>
-      <p className={cn("amount mt-1 text-2xl font-bold sm:text-3xl", tone === "danger" && "text-coral", tone === "warning" && "text-brass", tone === "success" && "text-jade")}>{value}</p>
+      <Fit className={cn("amount mt-1 text-2xl font-bold sm:text-3xl", tone === "danger" && "text-coral", tone === "warning" && "text-brass", tone === "success" && "text-jade")}>{value}</Fit>
       <p className="mt-1 truncate text-xs text-faint">{hint}</p>
     </Card>
   );

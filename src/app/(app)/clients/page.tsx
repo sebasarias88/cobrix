@@ -113,13 +113,13 @@ export default function ClientsPage() {
       {shown.length === 0 ? (
         <EmptyState icon={<Users className="size-6" />} title="Sin resultados" description="Prueba con otro nombre o cambia los filtros." />
       ) : (
-        <Card className="divide-y divide-line overflow-hidden">
+        <Card className="stagger divide-y divide-line overflow-hidden">
           {shown.map(({ client, loan, state, score, route }) => (
-            <Link key={client.id} href={`/clients/${client.id}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2/60">
-              <Avatar name={fullName(client)} color={route?.color} />
+            <Link key={client.id} href={`/clients/${client.id}`} className="pressable flex items-center gap-3 px-4 py-3 hover:bg-surface-2/60">
+              <Avatar name={fullName(client)} color={route?.color} className="max-[380px]:hidden" />
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 truncate font-semibold">
-                  <span className="truncate">{fullName(client)}</span>
+                <p className="flex items-center gap-2 font-semibold leading-snug">
+                  <span className="line-clamp-2 break-words">{fullName(client)}</span>
                   {client.blocked && <Badge tone="danger">Bloqueado</Badge>}
                 </p>
                 <p className="truncate text-sm text-muted">
@@ -127,11 +127,11 @@ export default function ClientsPage() {
                 </p>
               </div>
               <div className="hidden sm:block">{score && <Badge tone={SCORE_META[score.score].tone} dot>{SCORE_META[score.score].label}</Badge>}</div>
-              <div className="w-28 text-right sm:w-36">
+              <div className="shrink-0 text-right sm:w-36">
                 {loan && state ? (
                   <>
-                    <p className="amount font-bold">{money(state.balance)}</p>
-                    <p className={cn("text-xs", state.health === "current" ? "text-faint" : state.health === "late" ? "text-brass" : "text-coral")}>
+                    <p className="amount font-bold whitespace-nowrap">{money(state.balance)}</p>
+                    <p className={cn("text-xs whitespace-nowrap", state.health === "current" ? "text-faint" : state.health === "late" ? "text-brass" : "text-coral")}>
                       {state.health === "current" ? `${loan.code}, al día` : `${HEALTH_META[state.health].label}, ${state.overdueCount} cuotas`}
                     </p>
                   </>
