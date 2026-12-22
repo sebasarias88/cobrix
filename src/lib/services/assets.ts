@@ -27,26 +27,24 @@ export const CLIENT_FILE_LABEL: Record<ClientFileKind, string> = {
 const demoUrls = new Map<string, string>();
 
 /**
- * Photos go to a private bucket: the browser asks our server for a one-time upload link, sends the
- * (already compressed) image straight to the bucket, and keeps only its key. In the demo they stay in memory.
+ * Photos are private: the (already compressed) image goes to our own server, which stores it in
+ * Cloudflare and returns its key. In the demo they stay in this phone's memory.
  */
 export async function uploadImage(file: Blob, folder: "clients" | "collaterals"): Promise<string> {
-  const key = `${folder}/${new Date().toISOString().slice(0, 7)}/${uid()}.webp`;
   if (IS_DEMO) {
+    const key = `${folder}/${new Date().toISOString().slice(0, 7)}/${uid()}.${file.type === "image/jpeg" ? "jpg" : "webp"}`;
     demoUrls.set(key, URL.createObjectURL(file));
     return key;
   }
+  if (typeof navigator !== "undefined" && !navigator.onLine) throw new ServiceError("Para subir fotos necesitas internet.");
   const token = await accessToken();
-  const res = await fetch("/api/files/upload-url", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-    body: JSON.stringify({ key, contentType: "image/webp", size: file.size }),
-  });
+  const form = new FormData();
+  form.append("folder", folder);
+  form.append("file", file, file.type === "image/jpeg" ? "foto.jpg" : "foto.webp");
+  const res = await fetch("/api/files/upload", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: form });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ServiceError(body.error ?? "No se pudo preparar la subida");
-  const put = await fetch(body.url, { method: "PUT", headers: { "content-type": "image/webp" }, body: file });
-  if (!put.ok) throw new ServiceError("No se pudo subir la foto. Revisa tu conexión.");
-  return key;
+  if (!res.ok || !body.key) throw new ServiceError(body.error ?? "No se pudo subir la foto. Revisa tu conexión.");
+  return body.key as string;
 }
 
 const viewCache = new Map<string, { url: string; until: number }>();
@@ -64,7 +62,7 @@ export async function imageUrl(key: string): Promise<string | null> {
   return url;
 }
 
-/** Shrinks a camera photo to at most 1600 px and WebP so it uploads fast on mobile data. */
+/** Shrinks a camera photo to at most 1600 px (WebP, or JPEG on iPhone) so it uploads fast on mobile data. */
 export async function compressImage(file: File, maxSide = 1600, quality = 0.8): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -73,7 +71,13 @@ export async function compressImage(file: File, maxSide = 1600, quality = 0.8): 
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No se pudo procesar la imagen"))), "image/webp", quality));
+  const encode = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  // Safari on iPhone cannot encode WebP (it silently returns PNG), so it falls back to JPEG.
+  const webp = await encode("image/webp");
+  if (webp && webp.type === "image/webp") return webp;
+  const jpeg = await encode("image/jpeg");
+  if (!jpeg) throw new Error("No se pudo procesar la imagen");
+  return jpeg;
 }
 
 export const collateralService = {

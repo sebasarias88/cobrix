@@ -2,7 +2,7 @@
 
 Sistema para prestamistas: clientes, préstamos con interés configurable, cobro del día por rutas, prendas con fotos, caja, capital, ganancias y notificaciones. Funciona primero en el celular (PWA instalable, también sin internet) y se ve bien en computador.
 
-- **Modo real**: cada prestamista tiene su propia base de datos en Supabase y sus fotos en un bucket privado de R2. La guía está en [docs/PUESTA-EN-MARCHA.md](docs/PUESTA-EN-MARCHA.md).
+- **Modo real**: cada prestamista tiene su propia base de datos en Supabase y la app corre como un Worker en su propia cuenta de Cloudflare, con las fotos privadas en Workers KV. La guía está en [docs/PUESTA-EN-MARCHA.md](docs/PUESTA-EN-MARCHA.md).
 - **Modo demo**: sin servidor, con datos de ejemplo. Arranca solo si no hay Supabase configurado, o con `NEXT_PUBLIC_DEMO_MODE=true`.
 
 ## Préstamos
@@ -25,7 +25,7 @@ pnpm build && pnpm start   # modo producción (activa el service worker / PWA)
 pnpm icons        # regenera los íconos PWA desde el logo
 ```
 
-Para mostrarlo en el celular del cliente: despliega en Vercel (`vercel` o conectando el repo) y abre la URL. En Android aparece "Instalar app"; en iPhone, Safari → Compartir → Agregar a inicio.
+Para publicarlo: `pnpm run deploy` (Cloudflare Workers con OpenNext; ver la guía). En Android aparece "Instalar app"; en iPhone, Safari → Compartir → Agregar a inicio.
 
 ## Usuarios del demo
 

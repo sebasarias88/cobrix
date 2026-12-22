@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     if ((body.password ?? "").length < 8) throw new HttpError(400, "La contraseña debe tener al menos 8 caracteres");
     if (role === "admin" && caller.role !== "owner") throw new HttpError(403, "Solo el dueño puede crear administradores");
 
-    const admin = adminClient();
+    const admin = await adminClient();
     const created = await admin.auth.admin.createUser({ email, password: body.password, email_confirm: true, user_metadata: { name } });
     if (created.error || !created.data.user) {
       throw new HttpError(400, created.error?.message.includes("already") ? "Ya existe un usuario con ese correo" : "No se pudo crear el usuario");
