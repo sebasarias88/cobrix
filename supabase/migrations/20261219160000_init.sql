@@ -252,7 +252,7 @@ create table public.visits (
 );
 create index visits_loan_idx on public.visits (loan_id);
 
--- ---------- Guarantees and documents (files live in a private R2 bucket; here only their keys) ----------
+-- ---------- Guarantees and documents (files live in the Worker storage (KV or R2); here only their keys) ----------
 create table public.collaterals (
   id uuid primary key default gen_random_uuid(),
   loan_id uuid references public.loans (id),
@@ -455,3 +455,7 @@ alter default privileges in schema public revoke execute on functions from anon;
 revoke all on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
 grant execute on function private.my_role(), private.is_staff(), private.is_manager(), private.can_see_route(uuid), private.can_see_client(uuid) to authenticated;
+
+-- The auth service creates users; let it run the trigger that creates their profile.
+grant usage on schema private to supabase_auth_admin;
+grant execute on function private.handle_new_user() to supabase_auth_admin;
