@@ -14,7 +14,7 @@
 	},
 	// Private photos (ID cards, collateral). Workers KV: free, no card needed.
 	// Replace the id with the one printed by `pnpm wrangler kv namespace create cobrix-files`.
-	"kv_namespaces": [{ "binding": "FILES_KV", "id": "REPLACE_WITH_KV_ID" }],
+	"kv_namespaces": [{ "binding": "FILES_KV", "id": "6221eddcc06c4f27aaec300d4c47ce19" }],
 	// Optional, only if the account adds a card and enables R2 (new photos go to R2, old ones are still read from KV):
 	// "r2_buckets": [{ "binding": "FILES_R2", "bucket_name": "cobrix-files" }],
 	// 12:00 UTC = 7:00 a. m. in Colombia: daily notification with the day's collections.
