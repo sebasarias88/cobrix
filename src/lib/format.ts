@@ -84,3 +84,13 @@ export function phoneForWhatsApp(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   return digits.startsWith("57") ? digits : `57${digits}`;
 }
+
+/** "1 cuota" · "3 cuotas" */
+export function plural(n: number, one: string, many: string): string {
+  return `${num(n)}\u00a0${n === 1 ? one : many}`;
+}
+
+/** Loan codes never break across lines ("P-0095"). */
+export function nobreakCodes(text: string): string {
+  return text.replace(/\b([A-Z])-(\d+)/g, "$1\u2011$2");
+}

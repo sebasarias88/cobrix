@@ -10,7 +10,7 @@ import { addDays, diffDays, dateKeyOf } from "@/lib/domain/calendar";
 import { collectionList, isCollectableDay, dailySeries, loansEndingSoon, periodMetrics, portfolioSummary, routesProgress, topDebtors, bucketSeries } from "@/lib/domain/analytics";
 import { SCORE_META } from "@/lib/domain/loan-math";
 import { demoService } from "@/lib/services";
-import { cn, dayLong, fullName, money, moneyShort, pct } from "@/lib/format";
+import { cn, dayLong, fullName, money, moneyShort, pct, plural } from "@/lib/format";
 import { Avatar, Badge, Button, Card, CardHeader, Progress } from "@/components/ui/primitives";
 import { BarsChart, Legend, type SeriesDef } from "@/components/ui/charts";
 import { toast } from "@/components/ui/overlay";
@@ -187,7 +187,7 @@ export default function DashboardPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{fullName(client)}</span>
                   <span className="block text-xs text-muted">
-                    {state.overdueCount} cuotas, {state.daysLate} días de atraso
+                    {plural(state.overdueCount, "cuota", "cuotas")}, {plural(state.daysLate, "día", "días")} de atraso
                   </span>
                 </span>
                 <span className="amount text-right text-sm font-bold text-coral">{money(state.arrears)}</span>
@@ -204,13 +204,15 @@ export default function DashboardPage() {
               <Link key={loan.id} href={`/loans/${loan.id}?renew=1`} className="flex items-center gap-3 py-3">
                 <Avatar name={fullName(client)} size="sm" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{fullName(client)}</span>
-                  <span className="mt-1 flex items-center gap-2">
-                    <Progress value={state.progress} className="h-1.5 w-20" />
-                    <span className="text-xs text-muted">Le faltan {money(state.balance)}</span>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate text-sm font-semibold">{fullName(client)}</span>
+                    {score && <Badge tone={SCORE_META[score.score].tone}>{SCORE_META[score.score].label}</Badge>}
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-3">
+                    <Progress value={state.progress} className="h-1.5 min-w-0 flex-1" />
+                    <span className="shrink-0 text-xs whitespace-nowrap text-muted">Le faltan {money(state.balance)}</span>
                   </span>
                 </span>
-                {score && <Badge tone={SCORE_META[score.score].tone}>{SCORE_META[score.score].label}</Badge>}
               </Link>
             ))}
           </div>
@@ -225,7 +227,7 @@ function Kpi({ label, value, hint, tone }: { label: string; value: string; hint:
     <Card className="p-4">
       <p className="text-sm text-muted">{label}</p>
       <Fit className={cn("amount mt-1 text-2xl font-bold sm:text-3xl", tone === "danger" && "text-coral", tone === "warning" && "text-brass", tone === "success" && "text-jade")}>{value}</Fit>
-      <p className="mt-1 truncate text-xs text-faint">{hint}</p>
+      <p className="mt-1 text-xs text-faint">{hint}</p>
     </Card>
   );
 }

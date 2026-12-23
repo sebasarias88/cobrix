@@ -167,7 +167,7 @@ export function MoneyInput({
 
 export function QuickAmounts({ amounts, onPick }: { amounts: { label: string; value: number }[]; onPick: (v: number) => void }) {
   return (
-    <div className="no-scrollbar mt-2 flex gap-2 overflow-x-auto">
+    <div className="mt-2 flex flex-wrap gap-2">
       {amounts.map((a) => (
         <button
           key={a.label}

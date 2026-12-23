@@ -6,7 +6,7 @@ import { ChevronRight, Search, UserPlus, Users } from "lucide-react";
 import { useCurrentUser, useData, useVisibleRoutes } from "@/lib/hooks";
 import { HEALTH_META, SCORE_META } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
-import { cn, fullName, money } from "@/lib/format";
+import { cn, fullName, money, plural } from "@/lib/format";
 import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Segmented, Select } from "@/components/ui/primitives";
 
 type Filter = "all" | "current" | "late" | "none" | "blocked";
@@ -132,7 +132,7 @@ export default function ClientsPage() {
                   <>
                     <p className="amount font-bold whitespace-nowrap">{money(state.balance)}</p>
                     <p className={cn("text-xs whitespace-nowrap", state.health === "current" ? "text-faint" : state.health === "late" ? "text-brass" : "text-coral")}>
-                      {state.health === "current" ? `${loan.code}, al día` : `${HEALTH_META[state.health].label}, ${state.overdueCount} cuotas`}
+                      {state.health === "current" ? `${loan.code}, al día` : `${HEALTH_META[state.health].label}, ${plural(state.overdueCount, "cuota", "cuotas")}`}
                     </p>
                   </>
                 ) : (

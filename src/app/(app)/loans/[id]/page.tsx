@@ -12,7 +12,7 @@ import { can } from "@/lib/domain/permissions";
 import { holidayOn } from "@/lib/domain/calendar";
 import { loanService, paymentService } from "@/lib/services";
 import type { Payment, PaymentMethod } from "@/lib/domain/types";
-import { cn, day, fullName, money, pct } from "@/lib/format";
+import { cn, day, fullName, money, pct, plural } from "@/lib/format";
 import { Badge, Button, Card, CardHeader, EmptyState, KeyValue, Progress, Segmented } from "@/components/ui/primitives";
 import { MoneyInput, ReasonDialog, Sheet, toast, toastError } from "@/components/ui/overlay";
 import { BackLink } from "@/components/ui/BackLink";
@@ -135,7 +135,7 @@ function LoanDetailInner() {
             </div>
             {state.overdueCount > 0 && loan.status === "active" && (
               <div className={cn("mt-4 rounded-xl p-3 text-sm", state.health === "default" ? "bg-coral-soft text-coral" : "bg-brass-soft text-brass")}>
-                Debe <b>{money(state.arrears)}</b> en {state.overdueCount} {state.overdueCount === 1 ? "cuota vencida" : "cuotas vencidas"}, {state.daysLate} días de atraso.
+                Debe <b>{money(state.arrears)}</b> en {state.overdueCount} {state.overdueCount === 1 ? "cuota vencida" : "cuotas vencidas"}, {plural(state.daysLate, "día", "días")} de atraso.
               </div>
             )}
             {state.lateFeeDue > 0 && loan.status === "active" && (
@@ -400,15 +400,15 @@ function RenewSheet({ open, onClose, loanId }: { open: boolean; onClose: () => v
       <div className="mb-4 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl bg-surface-2 p-2.5">
           <p className="text-xs text-muted">Nuevo préstamo</p>
-          <p className="amount font-bold">{money(terms.principal)}</p>
+          <Fit className="amount font-bold">{money(terms.principal)}</Fit>
         </div>
         <div className="rounded-xl bg-surface-2 p-2.5">
           <p className="text-xs text-muted">Saldo que se cruza</p>
-          <p className="amount font-bold">{money(balance)}</p>
+          <Fit className="amount font-bold">{money(balance)}</Fit>
         </div>
         <div className="rounded-xl bg-jade-soft p-2.5">
           <p className="text-xs text-jade-strong">Efectivo a entregar</p>
-          <p className="amount font-bold text-jade-strong">{money(Math.max(0, cash))}</p>
+          <Fit className="amount font-bold text-jade-strong">{money(Math.max(0, cash))}</Fit>
         </div>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">

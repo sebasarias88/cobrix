@@ -78,9 +78,9 @@ export default function SettingsPage() {
             onChange={(v) => sessionService.setTheme(v)}
             className="w-full"
             options={[
-              { value: "system", label: <span className="flex items-center justify-center gap-1.5"><SunMoon className="size-4 shrink-0" /> Automático</span> },
-              { value: "light", label: <span className="flex items-center justify-center gap-1.5"><Sun className="size-4 shrink-0" /> Claro</span> },
-              { value: "dark", label: <span className="flex items-center justify-center gap-1.5"><Moon className="size-4 shrink-0" /> Oscuro</span> },
+              { value: "system", label: <span className="flex items-center justify-center gap-1.5"><SunMoon className="size-4 shrink-0 max-[379px]:hidden" /> Automático</span> },
+              { value: "light", label: <span className="flex items-center justify-center gap-1.5"><Sun className="size-4 shrink-0 max-[379px]:hidden" /> Claro</span> },
+              { value: "dark", label: <span className="flex items-center justify-center gap-1.5"><Moon className="size-4 shrink-0 max-[379px]:hidden" /> Oscuro</span> },
             ]}
           />
         </div>
@@ -107,7 +107,7 @@ export default function SettingsPage() {
                   className="w-full"
                   value={form.defaultInterestType}
                   onChange={(v) => set("defaultInterestType", v)}
-                  options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].label }))}
+                  options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].short }))}
                 />
               </Field>
               <Field label="Interés (%)" hint={INTEREST_TYPE_META[form.defaultInterestType].rateHint}><Input type="number" value={form.defaultInterestRate} onChange={(e) => set("defaultInterestRate", Number(e.target.value))} /></Field>
@@ -146,7 +146,7 @@ export default function SettingsPage() {
             </div>
           </Card>
 
-          <div className={cn("sticky bottom-20 z-10 flex justify-end transition-opacity lg:bottom-4", dirty ? "opacity-100" : "pointer-events-none opacity-0")}>
+          <div className={cn("pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4 transition-opacity lg:bottom-6 lg:left-auto lg:justify-end lg:px-8", dirty ? "opacity-100 [&>*]:pointer-events-auto" : "opacity-0")}>
             <Button size="lg" loading={busy} onClick={save} className="shadow-lg">Guardar cambios</Button>
           </div>
 

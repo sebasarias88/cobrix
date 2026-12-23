@@ -9,8 +9,8 @@ import { useDb } from "@/lib/store/db";
 import { useData } from "@/lib/hooks";
 import { addDays, diffDays } from "@/lib/domain/calendar";
 import { bucketSeries, cashflowProjection, collectorPerformance, dailySeries, periodMetrics, portfolioSummary, topDebtors } from "@/lib/domain/analytics";
-import { cn, day, fullName, money, moneyShort, pct } from "@/lib/format";
-import { Badge, Button, Card, CardHeader, Input, PageHeader, Segmented, Select } from "@/components/ui/primitives";
+import { cn, day, fullName, money, moneyShort, pct, plural } from "@/lib/format";
+import { Badge, Button, Card, CardHeader, Input, PageHeader, Segmented, Select, DateField } from "@/components/ui/primitives";
 import { AreaTrend, BarsChart, Donut, Legend, type SeriesDef } from "@/components/ui/charts";
 import { toast, toastError } from "@/components/ui/overlay";
 
@@ -247,9 +247,9 @@ function ReportsInner() {
             />
             {period === "custom" && (
               <span className="flex items-center gap-2">
-                <Input type="date" className="h-9 w-auto text-sm" value={custom.from} max={custom.to} onChange={(e) => e.target.value && setCustom({ ...custom, from: e.target.value })} />
+                <DateField size="sm" className="w-auto" aria-label="Desde" value={custom.from} max={custom.to} onChange={(v) => setCustom({ ...custom, from: v })} />
                 <span className="text-sm text-muted">a</span>
-                <Input type="date" className="h-9 w-auto text-sm" value={custom.to} min={custom.from} max={today} onChange={(e) => e.target.value && setCustom({ ...custom, to: e.target.value })} />
+                <DateField size="sm" className="w-auto" aria-label="Hasta" value={custom.to} min={custom.from} max={today} onChange={(v) => setCustom({ ...custom, to: v })} />
               </span>
             )}
             <Select className="h-9 w-auto min-w-36 text-sm" value={routeId} onChange={(e) => setRouteId(e.target.value)}>
@@ -287,7 +287,34 @@ function ReportsInner() {
             </Card>
             <Card>
               <CardHeader title="Resultados por ruta" />
-              <div className="overflow-x-auto px-4 pb-3 sm:px-5">
+              <ul className="divide-y divide-line px-4 pb-1 sm:hidden">
+                {r.byRoute.map((x) => (
+                  <li key={x.route.id} className="py-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ background: x.route.color }} />
+                        <span className="truncate">{x.route.name}</span>
+                      </span>
+                      <Badge tone={x.s.delinquencyRate > 20 ? "danger" : x.s.delinquencyRate > 10 ? "warning" : "success"}>{pct(x.s.delinquencyRate, 0)} en mora</Badge>
+                    </div>
+                    <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
+                      <div>
+                        <dt className="text-faint">Recaudado</dt>
+                        <dd className="amount mt-0.5 text-sm font-semibold">{moneyShort(x.m.collected)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-faint">Interés</dt>
+                        <dd className="amount mt-0.5 text-sm font-semibold text-jade">{moneyShort(x.m.interestEarned)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-faint">Gastos</dt>
+                        <dd className="amount mt-0.5 text-sm font-semibold">{moneyShort(x.m.expenses)}</dd>
+                      </div>
+                    </dl>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto px-4 pb-3 sm:block sm:px-5">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
                     <tr className="text-left text-xs text-faint">
@@ -380,8 +407,26 @@ function ReportsInner() {
             </Card>
           </div>
           <Card>
-            <CardHeader title="Clientes atrasados" subtitle={`${r.debtors.length} préstamos con cuotas vencidas`} />
-            <div className="overflow-x-auto px-4 pb-3 sm:px-5">
+            <CardHeader title="Clientes atrasados" subtitle={`${plural(r.debtors.length, "préstamo", "préstamos")} con cuotas vencidas`} />
+            <ul className="divide-y divide-line px-4 pb-1 sm:hidden">
+              {r.debtors.map((d) => (
+                <li key={d.loan.id}>
+                  <Link href={`/loans/${d.loan.id}`} className="flex items-center justify-between gap-3 py-3">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{fullName(d.client)}</span>
+                      <span className="block text-xs text-muted">
+                        {d.loan.code} · {idx.routeById.get(d.loan.routeId)?.name} · {plural(d.state.overdueCount, "cuota", "cuotas")}, {plural(d.state.daysLate, "día", "días")}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="amount block text-sm font-semibold text-coral">{money(d.state.arrears)}</span>
+                      <span className="amount block text-xs text-muted">Saldo {money(d.state.balance)}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto px-4 pb-3 sm:block sm:px-5">
               <table className="w-full min-w-[560px] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-faint">
@@ -460,7 +505,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
     <Card className="p-4">
       <p className="text-sm text-muted">{label}</p>
       <Fit className={cn("amount mt-1 text-xl font-bold sm:text-2xl", tone === "jade" && "text-jade", tone === "coral" && "text-coral")}>{value}</Fit>
-      <p className="mt-1 truncate text-xs text-faint">{hint}</p>
+      <p className="mt-1 text-xs text-faint">{hint}</p>
     </Card>
   );
 }

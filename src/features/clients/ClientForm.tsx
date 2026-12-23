@@ -182,10 +182,7 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
             <Input value={form.reference?.relationship ?? ""} onChange={(e) => setRef("reference", "relationship", e.target.value)} placeholder="Hermano, vecino…" />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" className="size-4 accent-[var(--jade)]" checked={withGuarantor} onChange={(e) => setWithGuarantor(e.target.checked)} />
-          Tiene fiador o codeudor
-        </label>
+        <Switch checked={withGuarantor} onChange={setWithGuarantor} label="Tiene fiador o codeudor" />
         {withGuarantor && (
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Nombre del fiador">

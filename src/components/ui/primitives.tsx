@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useId, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 import { motion } from "motion/react";
 import { cn, initials } from "@/lib/format";
@@ -89,8 +89,8 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
 
 export function CardHeader({ title, action, subtitle, className }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex items-start justify-between gap-3 px-4 pt-4 sm:px-5", className)}>
-      <div className="min-w-0">
+    <div className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-4 pt-4 sm:px-5", className)}>
+      <div className="min-w-0 flex-1 basis-44">
         <h2 className="font-display text-base font-semibold">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
       </div>
@@ -140,8 +140,9 @@ export const toneBg: Record<Tone, string> = {
 
 export function Field({ label, hint, error, children, className }: { label: string; hint?: ReactNode; error?: string | null; children: ReactNode; className?: string }) {
   return (
-    <label className={cn("block", className)}>
-      <span className="mb-1.5 block text-sm font-medium text-muted">{label}</span>
+    // In a two-column row the label area grows, so both inputs line up even when one label wraps.
+    <label className={cn("flex min-w-0 flex-col", className)}>
+      <span className="mb-1.5 flex flex-1 items-end text-sm font-medium text-muted">{label}</span>
       {children}
       {error ? <span className="mt-1 block text-xs text-coral">{error}</span> : hint ? <span className="mt-1 block text-xs text-faint">{hint}</span> : null}
     </label>
@@ -149,7 +150,7 @@ export function Field({ label, hint, error, children, className }: { label: stri
 }
 
 const inputBase =
-  "w-full rounded-xl border border-line bg-surface px-3.5 text-base text-text placeholder:text-faint transition-colors focus:border-jade focus:outline-none focus:ring-2 focus:ring-jade/20 disabled:opacity-60";
+  "w-full min-w-0 rounded-xl border border-line bg-surface px-3.5 text-base text-text placeholder:text-faint transition-colors focus:border-jade focus:outline-none focus:ring-2 focus:ring-jade/20 disabled:opacity-60";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
   return <input ref={ref} className={cn(inputBase, "h-12", className)} {...props} />;
@@ -160,6 +161,7 @@ export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTex
 }
 
 export { Select } from "./Select";
+export { DateField } from "./DateField";
 
 export function Switch({ checked, onChange, label, description }: { checked: boolean; onChange: (v: boolean) => void; label: string; description?: string }) {
   return (
@@ -175,18 +177,65 @@ export function Switch({ checked, onChange, label, description }: { checked: boo
   );
 }
 
+// ---------- Horizontal scroll hint ----------
+
+/**
+ * A row that scrolls sideways fades out at the edge that has more content, so a cut label reads as
+ * "there is more" instead of a broken layout. It also brings the active option into view.
+ */
+export function useScrollFade<T extends HTMLElement>(enabled = true, activeKey?: unknown) {
+  const ref = useRef<T>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const start = el.scrollLeft > 2;
+    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return;
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, [enabled, update]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return;
+    const active = el.querySelector<HTMLElement>('[aria-checked="true"], [aria-selected="true"]');
+    if (active && el.scrollWidth > el.clientWidth) {
+      const left = active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2;
+      el.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
+    }
+  }, [enabled, activeKey]);
+  const mask =
+    enabled && (edges.start || edges.end)
+      ? `linear-gradient(to right, ${edges.start ? "transparent, #000 28px" : "#000"}, ${edges.end ? "#000 calc(100% - 28px), transparent" : "#000"})`
+      : undefined;
+  return { ref, style: mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined };
+}
+
 // ---------- Segmented control ----------
 
 export function Segmented<T extends string>({ value, onChange, options, className, size = "md" }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; className?: string; size?: "sm" | "md" }) {
   const pillId = useId();
   // Full width: equal columns that wrap long labels instead of running off a small screen.
   const fill = className?.includes("w-full");
+  const { ref, style } = useScrollFade<HTMLDivElement>(!fill, value);
   return (
     <div
+      ref={ref}
+      style={style}
       role="radiogroup"
       className={cn(
         "rounded-xl bg-surface-2 p-1",
-        fill ? "grid auto-cols-fr grid-flow-col gap-0.5" : "no-scrollbar inline-flex max-w-full min-w-0 overflow-x-auto",
+        fill ? "grid auto-cols-fr grid-flow-col gap-0.5" : "no-scrollbar relative inline-flex max-w-full min-w-0 overflow-x-auto",
         className,
       )}
     >

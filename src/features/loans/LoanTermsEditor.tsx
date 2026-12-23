@@ -8,7 +8,7 @@ import { FREQUENCY_LABEL, FREQUENCY_UNIT, INTEREST_TYPE_META, LATE_FEE_LABEL, qu
 import { holidayOn } from "@/lib/domain/calendar";
 import type { InterestType, LateFeeMode, LoanFrequency, Organization } from "@/lib/domain/types";
 import { cn, day, money, pct } from "@/lib/format";
-import { Card, Field, Input, Segmented, Switch } from "@/components/ui/primitives";
+import { Card, Field, Input, Segmented, Switch, DateField } from "@/components/ui/primitives";
 import { MoneyInput, QuickAmounts } from "@/components/ui/overlay";
 
 export const PRESETS: { label: string; interestType: InterestType; frequency: LoanFrequency; installmentsCount: number; interestRate: number }[] = [
@@ -58,7 +58,7 @@ export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: 
       </Field>
       <div>
         <span className="mb-1.5 block text-sm font-medium text-muted">Planes frecuentes</span>
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+        <div className="flex flex-wrap gap-2">
           {PRESETS.map((p) => {
             const active = p.interestType === terms.interestType && p.frequency === terms.frequency && p.installmentsCount === terms.installmentsCount && p.interestRate === terms.interestRate;
             return (
@@ -99,7 +99,7 @@ export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: 
         </Field>
       </div>
       <Field label="Fecha de desembolso">
-        <Input type="date" value={terms.startDate} onChange={(e) => e.target.value && set("startDate", e.target.value)} />
+        <DateField value={terms.startDate} onChange={(v) => set("startDate", v)} />
       </Field>
       <div className="divide-y divide-line rounded-xl border border-line px-3">
         <Switch checked={terms.skipSundays} onChange={(v) => set("skipSundays", v)} label="No cobrar domingos" description="Las cuotas que caen en domingo pasan al lunes" />
@@ -130,18 +130,19 @@ export function LateFeeEditor({ mode, value, graceDays, onChange }: { mode: Late
       </Field>
       {mode !== "none" && (
         <div className="grid grid-cols-2 gap-3">
-          <Field label={mode === "fixed_per_day" ? "Valor por día" : "% por día"} hint={LATE_FEE_LABEL[mode]}>
+          <Field label={mode === "fixed_per_day" ? "Valor por día" : "% por día"}>
             {mode === "fixed_per_day" ? (
               <MoneyInput value={value} onChange={(v) => onChange({ lateFeeMode: mode, lateFeeValue: v, graceDays })} />
             ) : (
               <Input inputMode="decimal" type="number" min={0} step={0.5} value={value} onChange={(e) => onChange({ lateFeeMode: mode, lateFeeValue: Math.max(0, Number(e.target.value)), graceDays })} />
             )}
           </Field>
-          <Field label="Días de gracia" hint="Antes de empezar a cobrar recargo">
+          <Field label="Días de gracia">
             <Input inputMode="numeric" type="number" min={0} max={60} value={graceDays} onChange={(e) => onChange({ lateFeeMode: mode, lateFeeValue: value, graceDays: Math.max(0, Math.round(Number(e.target.value))) })} />
           </Field>
         </div>
       )}
+      {mode !== "none" && <p className="text-xs text-faint">{LATE_FEE_LABEL[mode]}. Los días de gracia corren antes de empezar a cobrar el recargo.</p>}
     </div>
   );
 }

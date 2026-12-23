@@ -50,7 +50,7 @@ export default function CapitalPage() {
     <div className="space-y-4">
       <PageHeader
         title="Capital y ganancias"
-        subtitle="Tu plata en el negocio: lo que metiste, lo que está prestado y lo que has ganado."
+        subtitle="Tu dinero en el negocio: lo que metiste, lo que está prestado y lo que has ganado."
         actions={<Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Movimiento</Button>}
       />
 
@@ -70,7 +70,7 @@ export default function CapitalPage() {
       </Card>
 
       <Card>
-        <CardHeader title="Movimientos de capital" subtitle="Plata que metes o sacas del negocio (no son préstamos ni cobros)" />
+        <CardHeader title="Movimientos de capital" subtitle="Dinero que metes o sacas del negocio (no son préstamos ni cobros)" />
         {rows.length === 0 ? (
           <p className="p-4 text-sm text-muted sm:px-5">Registra con cuánto capital empezaste para que las cuentas cuadren.</p>
         ) : (
@@ -144,7 +144,7 @@ function MovementSheet({ open, onClose, today }: { open: boolean; onClose: () =>
       }
     >
       <div className="space-y-4">
-        <Segmented className="w-full" value={kind} onChange={setKind} options={[{ value: "injection", label: "Meto plata" }, { value: "withdrawal", label: "Saco plata" }]} />
+        <Segmented className="w-full" value={kind} onChange={setKind} options={[{ value: "injection", label: "Meto dinero" }, { value: "withdrawal", label: "Saco dinero" }]} />
         <Field label="Valor">
           <MoneyInput value={amount} onChange={setAmount} large />
         </Field>
