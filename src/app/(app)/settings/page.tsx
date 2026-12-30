@@ -86,6 +86,8 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      {!IS_DEMO && <PasswordCard />}
+
       {manage && (
         <>
           <Card>
@@ -221,5 +223,53 @@ export default function SettingsPage() {
         <p className="text-sm text-muted">Tu sesión se mantiene.</p>
       </Sheet>
     </div>
+  );
+}
+
+function PasswordCard() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [busy, setBusy] = useState(false);
+  const mismatch = repeat.length > 0 && next !== repeat;
+  const ready = current.length > 0 && next.length >= 8 && next === repeat;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    try {
+      await sessionService.changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setRepeat("");
+      toast("Contraseña cambiada");
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader title="Tu contraseña" subtitle="Cámbiala cuando quieras. La sesión sigue abierta en este celular." />
+      <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
+        <Field label="Contraseña actual">
+          <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nueva contraseña" hint="Mínimo 8 caracteres">
+            <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          </Field>
+          <Field label="Repite la nueva" error={mismatch ? "No coinciden" : undefined}>
+            <Input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+          </Field>
+        </div>
+        <Button type="submit" loading={busy} disabled={!ready} className="w-full sm:w-auto">
+          Cambiar contraseña
+        </Button>
+      </form>
+    </Card>
   );
 }

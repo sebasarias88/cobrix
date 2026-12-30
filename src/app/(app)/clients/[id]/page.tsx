@@ -9,7 +9,7 @@ import { SCORE_META } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
 import { clientService } from "@/lib/services";
 import { VISIT_RESULT_LABEL } from "@/lib/services/payments";
-import { cn, dateTime, day, fullName, money, moneyShort, pct, phoneForWhatsApp } from "@/lib/format";
+import { cn, dateTime, day, fullName, money, moneyShort, pct, phoneForWhatsApp, joinParts } from "@/lib/format";
 import { Avatar, Badge, Button, Card, CardHeader, EmptyState, KeyValue, Segmented } from "@/components/ui/primitives";
 import { toast, toastError } from "@/components/ui/overlay";
 import { BackLink } from "@/components/ui/BackLink";
@@ -51,8 +51,10 @@ export default function ClientDetailPage() {
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl font-bold sm:text-3xl">{fullName(client)}</h1>
           <p className="text-sm text-muted">
-            C.C. {Number(client.documentId).toLocaleString("es-CO")}, {client.occupation || "sin ocupación"}
-            {client.businessName ? ` en ${client.businessName}` : ""}
+            {joinParts(
+              client.documentId ? `C.C. ${Number(client.documentId).toLocaleString("es-CO")}` : "",
+              client.occupation ? `${client.occupation}${client.businessName ? ` en ${client.businessName}` : ""}` : client.businessName,
+            ) || "Sin cédula ni ocupación"}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {route && (
@@ -78,12 +80,16 @@ export default function ClientDetailPage() {
               </Link>
             )
           )}
-          <a href={`tel:${client.phone.replace(/\s/g, "")}`}>
-            <Button variant="secondary" aria-label="Llamar"><Phone className="size-4" /></Button>
-          </a>
-          <a href={`https://wa.me/${phoneForWhatsApp(client.phone)}`} target="_blank" rel="noreferrer">
-            <Button variant="secondary" aria-label="WhatsApp"><WhatsAppIcon className="size-4" /></Button>
-          </a>
+          {client.phone.trim() && (
+            <>
+              <a href={`tel:${client.phone.replace(/\s/g, "")}`}>
+                <Button variant="secondary" aria-label="Llamar"><Phone className="size-4" /></Button>
+              </a>
+              <a href={`https://wa.me/${phoneForWhatsApp(client.phone)}`} target="_blank" rel="noreferrer">
+                <Button variant="secondary" aria-label="WhatsApp"><WhatsAppIcon className="size-4" /></Button>
+              </a>
+            </>
+          )}
           {can(user, "clients.edit") && (
             <Link href={`/clients/${client.id}/edit`}>
               <Button variant="secondary" aria-label="Editar"><Pencil className="size-4" /></Button>
@@ -162,9 +168,9 @@ export default function ClientDetailPage() {
             <Card>
               <CardHeader title="Contacto y dirección" />
               <div className="divide-y divide-line px-4 pb-2 sm:px-5">
-                <KeyValue label="Celular" value={client.phone} />
-                <KeyValue label="Dirección" value={client.address} />
-                <KeyValue label="Barrio" value={`${client.neighborhood}, ${client.city}`} />
+                <KeyValue label="Celular" value={client.phone || "Sin dato"} />
+                <KeyValue label="Dirección" value={client.address || "Sin dato"} />
+                <KeyValue label="Barrio" value={joinParts(client.neighborhood, client.city) || "Sin dato"} />
                 <KeyValue label="Cliente desde" value={day(client.createdAt.slice(0, 10))} />
               </div>
               {client.location && (

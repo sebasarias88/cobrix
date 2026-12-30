@@ -94,3 +94,8 @@ export function plural(n: number, one: string, many: string): string {
 export function nobreakCodes(text: string): string {
   return text.replace(/\b([A-Z])-(\d+)/g, "$1\u2011$2");
 }
+
+/** "Centro, Ruta Norte" — skips the parts that are empty, so optional fields never leave stray commas. */
+export function joinParts(...parts: (string | null | undefined)[]): string {
+  return parts.map((p) => p?.trim()).filter(Boolean).join(", ");
+}

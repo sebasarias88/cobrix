@@ -8,7 +8,7 @@ import { collectorPerformance, portfolioSummary } from "@/lib/domain/analytics";
 import { dateKeyOf } from "@/lib/domain/calendar";
 import { routeService, userService } from "@/lib/services";
 import type { Route } from "@/lib/domain/types";
-import { cn, fullName, money, moneyShort, pct } from "@/lib/format";
+import { cn, fullName, money, moneyShort, pct, joinParts } from "@/lib/format";
 import { Avatar, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select } from "@/components/ui/primitives";
 import { Sheet, toast, toastError } from "@/components/ui/overlay";
 import { MapView, type MapMarker } from "@/components/map/MapView";
@@ -341,7 +341,7 @@ function OrderSheet({ route, onClose }: { route: Route | null; onClose: () => vo
               <span className="w-6 text-right text-sm font-bold text-faint">{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{fullName(c)}</span>
-                <span className="block truncate text-xs text-muted">{c.neighborhood}, {c.address}</span>
+                <span className="block truncate text-xs text-muted">{joinParts(c.neighborhood, c.address) || "Sin dirección"}</span>
               </span>
               <button className="rounded-lg p-2 text-muted hover:bg-surface-2 disabled:opacity-30" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Subir">
                 <ArrowUp className="size-4" />

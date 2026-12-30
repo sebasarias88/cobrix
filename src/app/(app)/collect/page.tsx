@@ -12,7 +12,7 @@ import { dateKeyOf, holidayOn, isSunday } from "@/lib/domain/calendar";
 import { HEALTH_META } from "@/lib/domain/loan-math";
 import { currentPosition, paymentService, routeService } from "@/lib/services";
 import type { Loan, Payment, GeoPoint } from "@/lib/domain/types";
-import { cn, dayLong, fullName, money, phoneForWhatsApp, time } from "@/lib/format";
+import { cn, dayLong, fullName, money, phoneForWhatsApp, time, joinParts } from "@/lib/format";
 import { Badge, Button, Card, EmptyState, Input, Segmented } from "@/components/ui/primitives";
 import { toast, toastError } from "@/components/ui/overlay";
 import { RouteRibbon, type StopStatus } from "@/features/collect/RouteRibbon";
@@ -294,7 +294,7 @@ function CollectionCard({
   const health = HEALTH_META[state.health];
   const mapsUrl = client.location
     ? `https://www.google.com/maps/dir/?api=1&destination=${client.location.lat},${client.location.lng}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${client.address}, ${client.neighborhood}, ${client.city}`)}`;
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(joinParts(client.address, client.neighborhood, client.city))}`;
   const quickAmount = Math.min(loan.installmentAmount, state.balance);
   const visitedTone = status === "paid" ? "border-jade/40" : status === "partial" ? "border-brass/40" : status === "missed" ? "border-coral/40" : "";
 
@@ -313,9 +313,7 @@ function CollectionCard({
           <Link href={`/clients/${client.id}`} className="line-clamp-2 block font-semibold leading-snug break-words hover:underline">
             {fullName(client)}
           </Link>
-          <p className="truncate text-sm text-muted">
-            {client.neighborhood}, {client.address}
-          </p>
+          {joinParts(client.neighborhood, client.address) && <p className="truncate text-sm text-muted">{joinParts(client.neighborhood, client.address)}</p>}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {state.health !== "current" && state.health !== "paid" && (
               <Badge tone={health.tone} dot>
@@ -372,12 +370,16 @@ function CollectionCard({
       )}
 
       <div className="flex border-t border-line text-sm">
-        <a href={`tel:${client.phone.replace(/\s/g, "")}`} className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-muted hover:text-text">
-          <Phone className="size-4" /> Llamar
-        </a>
-        <a href={`https://wa.me/${phoneForWhatsApp(client.phone)}`} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-1.5 border-x border-line py-2.5 text-muted hover:text-text">
-          <WhatsAppIcon className="size-4" /> WhatsApp
-        </a>
+        {client.phone.trim() && (
+          <>
+            <a href={`tel:${client.phone.replace(/\s/g, "")}`} className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-muted hover:text-text">
+              <Phone className="size-4" /> Llamar
+            </a>
+            <a href={`https://wa.me/${phoneForWhatsApp(client.phone)}`} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-1.5 border-x border-line py-2.5 text-muted hover:text-text">
+              <WhatsAppIcon className="size-4" /> WhatsApp
+            </a>
+          </>
+        )}
         <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-muted hover:text-text">
           <MapPinned className="size-4" /> Cómo llegar
         </a>

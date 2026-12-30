@@ -273,7 +273,7 @@ export function ReceiptSheet({ payment, open, onClose }: { payment: Payment | nu
       footer={
         <div className="grid grid-cols-[1fr_auto_auto] gap-2">
           <a
-            href={`https://wa.me/${phoneForWhatsApp(client.phone)}?text=${encodeURIComponent(text)}`}
+            href={`https://wa.me/${client.phone.trim() ? phoneForWhatsApp(client.phone) : ""}?text=${encodeURIComponent(text)}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#25d366] px-4 font-semibold whitespace-nowrap text-[#06301a]"

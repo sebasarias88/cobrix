@@ -22,6 +22,25 @@ export const sessionService = {
     return data.user.id;
   },
 
+  /** The signed-in person changes their own password (Supabase keeps the session open). */
+  async changePassword(current: string, next: string) {
+    if (IS_DEMO) throw new ServiceError("En el demo no hay contraseñas");
+    if (next.length < 8) throw new ServiceError("La nueva contraseña debe tener al menos 8 caracteres");
+    const sb = supabase();
+    const { data } = await sb.auth.getUser();
+    const email = data.user?.email;
+    if (!email) throw new ServiceError("Tu sesión venció. Vuelve a ingresar.");
+    // Re-checking the current password keeps someone who picks up an open phone from taking over the account.
+    const check = await sb.auth.signInWithPassword({ email, password: current });
+    if (check.error) throw new ServiceError("La contraseña actual no es correcta");
+    const { error } = await sb.auth.updateUser({ password: next });
+    if (error) {
+      throw new ServiceError(
+        error.message.toLowerCase().includes("different") ? "La nueva contraseña debe ser distinta a la actual" : "No se pudo cambiar. Revisa tu conexión.",
+      );
+    }
+  },
+
   async logout() {
     if (!IS_DEMO) {
       if (useDb.getState().outbox.length > 0) {

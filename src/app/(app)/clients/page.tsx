@@ -6,7 +6,7 @@ import { ChevronRight, Search, UserPlus, Users } from "lucide-react";
 import { useCurrentUser, useData, useVisibleRoutes } from "@/lib/hooks";
 import { HEALTH_META, SCORE_META } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
-import { cn, fullName, money, plural } from "@/lib/format";
+import { cn, fullName, money, plural, joinParts } from "@/lib/format";
 import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Segmented, Select } from "@/components/ui/primitives";
 
 type Filter = "all" | "current" | "late" | "none" | "blocked";
@@ -123,7 +123,7 @@ export default function ClientsPage() {
                   {client.blocked && <Badge tone="danger">Bloqueado</Badge>}
                 </p>
                 <p className="truncate text-sm text-muted">
-                  {client.neighborhood}, {route?.name}
+                  {joinParts(client.neighborhood, route?.name)}
                 </p>
               </div>
               <div className="hidden sm:block">{score && <Badge tone={SCORE_META[score.score].tone} dot>{SCORE_META[score.score].label}</Badge>}</div>
