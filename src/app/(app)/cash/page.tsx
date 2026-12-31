@@ -10,7 +10,7 @@ import { dateKeyOf } from "@/lib/domain/calendar";
 import { can } from "@/lib/domain/permissions";
 import { cashService, EXPENSE_CATEGORY_LABEL } from "@/lib/services";
 import { cn, day, dayLong, fullName, money, time } from "@/lib/format";
-import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Textarea, DateField } from "@/components/ui/primitives";
 import { MoneyInput, QuickAmounts, Sheet, toast, toastError } from "@/components/ui/overlay";
 import { ExpenseSheet } from "@/features/cash/ExpenseSheet";
 
@@ -62,7 +62,7 @@ function CashInner() {
         subtitle={`${dayLong(date)}, ${route.name}`}
         actions={
           <>
-            <Input type="date" className="h-10 w-auto text-sm" value={date} max={today} onChange={(e) => e.target.value && nav(route.id, e.target.value)} />
+            <DateField size="sm" className="w-auto" aria-label="Día de la caja" value={date} max={today} onChange={(v) => nav(route.id, v)} />
             {routes.length > 1 && (
               <Segmented size="sm" value={route.id} onChange={(v) => nav(v, date)} options={routes.map((r) => ({ value: r.id, label: r.name.replace("Ruta ", "") }))} />
             )}

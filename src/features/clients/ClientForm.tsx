@@ -49,10 +49,11 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.firstName.trim()) e.firstName = "Escribe el nombre";
-    if (!form.lastName.trim()) e.lastName = "Escribe los apellidos";
-    if (!/^\d{5,12}$/.test(form.documentId.trim())) e.documentId = "La cédula debe tener entre 5 y 12 dígitos";
-    if (form.phone.replace(/\D/g, "").length < 7) e.phone = "Escribe un teléfono válido";
-    if (!form.address.trim()) e.address = "Escribe la dirección";
+    // Only the name is required: many lenders don't have the ID, phone or address of every client.
+    const doc = form.documentId.trim();
+    if (doc && !/^\d{5,12}$/.test(doc)) e.documentId = "La cédula debe tener entre 5 y 12 dígitos";
+    const phoneDigits = form.phone.replace(/\D/g, "");
+    if (phoneDigits && phoneDigits.length < 7) e.phone = "Revisa el número";
     if (!form.routeId) e.routeId = "Elige la ruta";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -97,45 +98,47 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
           <Field label="Nombres" error={errors.firstName}>
             <Input value={form.firstName} onChange={(e) => set("firstName", e.target.value)} autoComplete="off" />
           </Field>
-          <Field label="Apellidos" error={errors.lastName}>
+          <Field label="Apellidos (opcional)" error={errors.lastName}>
             <Input value={form.lastName} onChange={(e) => set("lastName", e.target.value)} autoComplete="off" />
           </Field>
-          <Field label="Cédula" error={errors.documentId}>
+          <Field label="Cédula (opcional)" error={errors.documentId}>
             <Input inputMode="numeric" value={form.documentId} onChange={(e) => set("documentId", e.target.value.replace(/\D/g, ""))} />
           </Field>
-          <Field label="Celular" error={errors.phone}>
+          <Field label="Celular (opcional)" error={errors.phone}>
             <Input inputMode="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="300 123 4567" />
           </Field>
-          <Field label="Ocupación">
+          <Field label="Ocupación (opcional)">
             <Input value={form.occupation} onChange={(e) => set("occupation", e.target.value)} placeholder="Ej: tendero" />
           </Field>
-          <Field label="Negocio">
+          <Field label="Negocio (opcional)">
             <Input value={form.businessName} onChange={(e) => set("businessName", e.target.value)} placeholder="Ej: Tienda La Esquina" />
           </Field>
         </div>
       </Card>
 
       <Card className="space-y-4 p-4 sm:p-5">
-        <h2 className="font-display font-semibold">Dirección y ruta</h2>
+        <h2 className="font-display font-semibold">{routes.length > 1 ? "Dirección y ruta" : "Dirección"}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Dirección" error={errors.address}>
+          <Field label="Dirección (opcional)" error={errors.address}>
             <Input value={form.address} onChange={(e) => set("address", e.target.value)} placeholder="Calle 10 # 5-20" />
           </Field>
-          <Field label="Barrio">
+          <Field label="Barrio (opcional)">
             <Input value={form.neighborhood} onChange={(e) => set("neighborhood", e.target.value)} />
           </Field>
-          <Field label="Ciudad">
+          <Field label="Ciudad (opcional)">
             <Input value={form.city} onChange={(e) => set("city", e.target.value)} />
           </Field>
-          <Field label="Ruta de cobro" error={errors.routeId}>
-            <Select value={form.routeId} onChange={(e) => set("routeId", e.target.value)}>
-              {routes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {routes.length > 1 && (
+            <Field label="Ruta de cobro" error={errors.routeId}>
+              <Select value={form.routeId} onChange={(e) => set("routeId", e.target.value)}>
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -182,10 +185,7 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
             <Input value={form.reference?.relationship ?? ""} onChange={(e) => setRef("reference", "relationship", e.target.value)} placeholder="Hermano, vecino…" />
           </Field>
         </div>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" className="size-4 accent-[var(--jade)]" checked={withGuarantor} onChange={(e) => setWithGuarantor(e.target.checked)} />
-          Tiene fiador o codeudor
-        </label>
+        <Switch checked={withGuarantor} onChange={setWithGuarantor} label="Tiene fiador o codeudor" />
         {withGuarantor && (
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label="Nombre del fiador">

@@ -12,7 +12,7 @@ import { computeLoanState } from "@/lib/domain/loan-math";
 import { addDays } from "@/lib/domain/calendar";
 import type { Loan, Payment, PaymentMethod, VisitResult } from "@/lib/domain/types";
 import { cn, dateTime, fullName, money, phoneForWhatsApp } from "@/lib/format";
-import { Badge, Button, Field, Input, KeyValue, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Field, Input, KeyValue, Textarea, DateField } from "@/components/ui/primitives";
 import { MoneyInput, QuickAmounts, Sheet, toast, toastError } from "@/components/ui/overlay";
 import { LogoMark } from "@/components/brand/Logo";
 
@@ -192,7 +192,7 @@ export function VisitSheet({ loan, open, onClose }: { loan: Loan | null; open: b
       </div>
       {result === "promise" && (
         <Field label="¿Cuándo promete pagar?" className="mt-4">
-          <Input type="date" value={promiseDate} min={today} onChange={(e) => setPromiseDate(e.target.value)} />
+          <DateField value={promiseDate} min={today} onChange={setPromiseDate} />
         </Field>
       )}
       <Field label="Nota" className="mt-4">
@@ -273,7 +273,7 @@ export function ReceiptSheet({ payment, open, onClose }: { payment: Payment | nu
       footer={
         <div className="grid grid-cols-[1fr_auto_auto] gap-2">
           <a
-            href={`https://wa.me/${phoneForWhatsApp(client.phone)}?text=${encodeURIComponent(text)}`}
+            href={`https://wa.me/${client.phone.trim() ? phoneForWhatsApp(client.phone) : ""}?text=${encodeURIComponent(text)}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#25d366] px-4 font-semibold whitespace-nowrap text-[#06301a]"

@@ -3,6 +3,8 @@ import { collectionList, isCollectableDay, type DataIndex } from "./analytics";
 import type { User } from "./types";
 import type { DbTables } from "../store/tables";
 
+const plural = (n: number, one: string, many: string) => `${n}\u00a0${n === 1 ? one : many}`;
+
 export type NotificationKind = "due_today" | "overdue" | "promise" | "renewal" | "cash_pending" | "cash_difference" | "voided";
 
 export interface AppNotification {
@@ -36,8 +38,8 @@ export function buildNotifications(t: DbTables, idx: DataIndex, asOf: string, us
       out.push({
         id: `due-${asOf}-${route.id}`,
         kind: "due_today",
-        title: `${pending.length} cobros pendientes hoy en ${route.name}`,
-        body: pending.length ? `Por recaudar ${fmt(amount)} de ${list.length} clientes programados.` : `¡Ruta completa! Se visitaron los ${list.length} clientes.`,
+        title: `${plural(pending.length, "cobro pendiente", "cobros pendientes")} hoy en ${route.name}`,
+        body: pending.length ? `Por recaudar ${fmt(amount)} de ${plural(list.length, "cliente programado", "clientes programados")}.` : `¡Ruta completa! Se visitaron los ${list.length} clientes.`,
         href: `/collect?route=${route.id}`,
         tone: pending.length ? "info" : "success",
         at: morning,
@@ -72,8 +74,8 @@ export function buildNotifications(t: DbTables, idx: DataIndex, asOf: string, us
     out.push({
       id: `overdue-${loan.id}-${s.overdueCount}`,
       kind: "overdue",
-      title: `${c.firstName} ${c.lastName} lleva ${s.overdueCount} cuotas atrasadas`,
-      body: `Debe ${fmt(s.arrears)} en mora (${s.daysLate} días). Saldo total ${fmt(s.balance)}.`,
+      title: `${c.firstName} ${c.lastName} lleva ${plural(s.overdueCount, "cuota atrasada", "cuotas atrasadas")}`,
+      body: `Debe ${fmt(s.arrears)} en mora (${plural(s.daysLate, "día", "días")}). Saldo total ${fmt(s.balance)}.`,
       href: `/loans/${loan.id}`,
       tone: "danger",
       at: morning,
@@ -94,7 +96,7 @@ export function buildNotifications(t: DbTables, idx: DataIndex, asOf: string, us
         id: `renewal-${loan.id}`,
         kind: "renewal",
         title: `Oportunidad de renovación: ${c.firstName} ${c.lastName}`,
-        body: `Le faltan ${fmt(s.balance)} para terminar ${loan.code}. Cliente ${score.score === "green" ? "excelente" : "regular"}.`,
+        body: `Le faltan ${fmt(s.balance)} para terminar ${loan.code.replace("-", "\u2011")}. Cliente ${score.score === "green" ? "excelente" : "regular"}.`,
         href: `/loans/${loan.id}`,
         tone: "success",
         at: morning,

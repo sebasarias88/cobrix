@@ -17,3 +17,6 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+// In `pnpm dev`, gives the app local copies of the Cloudflare bindings (KV for photos) and .dev.vars secrets.
+import("@opennextjs/cloudflare").then((m) => m.initOpenNextCloudflareForDev());

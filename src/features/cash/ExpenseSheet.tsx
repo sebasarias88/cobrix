@@ -68,7 +68,7 @@ export function ExpenseSheet({ open, onClose, routeId: fixedRoute, date }: { ope
         )}
         <div>
           <span className="mb-1.5 block text-sm font-medium text-muted">Tipo de gasto</span>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {(Object.keys(EXPENSE_CATEGORY_LABEL) as ExpenseCategory[]).map((c) => {
               const Icon = ICONS[c];
               return (
@@ -77,7 +77,7 @@ export function ExpenseSheet({ open, onClose, routeId: fixedRoute, date }: { ope
                   type="button"
                   onClick={() => setCategory(c)}
                   className={cn(
-                    "flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-[11px] font-semibold",
+                    "flex min-w-0 flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs leading-tight font-semibold",
                     category === c ? "border-jade bg-jade-soft text-jade-strong" : "border-line text-muted",
                   )}
                 >

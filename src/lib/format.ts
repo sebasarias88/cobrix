@@ -84,3 +84,18 @@ export function phoneForWhatsApp(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   return digits.startsWith("57") ? digits : `57${digits}`;
 }
+
+/** "1 cuota" · "3 cuotas" */
+export function plural(n: number, one: string, many: string): string {
+  return `${num(n)}\u00a0${n === 1 ? one : many}`;
+}
+
+/** Loan codes never break across lines ("P-0095"). */
+export function nobreakCodes(text: string): string {
+  return text.replace(/\b([A-Z])-(\d+)/g, "$1\u2011$2");
+}
+
+/** "Centro, Ruta Norte" — skips the parts that are empty, so optional fields never leave stray commas. */
+export function joinParts(...parts: (string | null | undefined)[]): string {
+  return parts.map((p) => p?.trim()).filter(Boolean).join(", ");
+}

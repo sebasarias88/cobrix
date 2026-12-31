@@ -12,10 +12,9 @@ import { dateKeyOf, holidayOn, isSunday } from "@/lib/domain/calendar";
 import { HEALTH_META } from "@/lib/domain/loan-math";
 import { currentPosition, paymentService, routeService } from "@/lib/services";
 import type { Loan, Payment, GeoPoint } from "@/lib/domain/types";
-import { cn, dayLong, fullName, money, phoneForWhatsApp, time } from "@/lib/format";
-import { Badge, Button, Card, EmptyState, Input, Segmented } from "@/components/ui/primitives";
+import { cn, dayLong, fullName, money, phoneForWhatsApp, time, joinParts } from "@/lib/format";
+import { Badge, Button, Card, EmptyState, Input, Progress, Segmented } from "@/components/ui/primitives";
 import { toast, toastError } from "@/components/ui/overlay";
-import { RouteRibbon, type StopStatus } from "@/features/collect/RouteRibbon";
 import { PaymentSheet, ReceiptSheet, VisitSheet, WhatsAppIcon } from "@/features/collect/PaymentSheets";
 import { VISIT_RESULT_LABEL } from "@/lib/services/payments";
 
@@ -90,7 +89,6 @@ function CollectPageInner() {
     return fullName(i.client).toLowerCase().includes(q) || i.client.neighborhood.toLowerCase().includes(q) || i.client.address.toLowerCase().includes(q);
   });
 
-  const stops: StopStatus[] = ordered.map((i) => (i.status === "paid" ? "paid" : i.status === "partial" ? "partial" : i.status === "missed" ? "missed" : "pending"));
   const noCollection = !isCollectableDay(today, t);
   const holiday = holidayOn(today);
 
@@ -155,7 +153,7 @@ function CollectPageInner() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm text-muted">
-              {route.name}, {idx.userById.get(route.collectorId ?? "")?.name ?? "sin cobrador"}
+              {routes.length > 1 ? joinParts(route.name, idx.userById.get(route.collectorId ?? "")?.name) : "Recaudado hoy"}
             </p>
             <Fit className="amount mt-1 text-3xl font-bold">
               <CountUp value={collected} />
@@ -170,17 +168,12 @@ function CollectPageInner() {
             <p className="text-xs text-muted">visitados</p>
           </div>
         </div>
-        <RouteRibbon className="mt-4" stops={stops} labels={ordered.map((i) => fullName(i.client))} />
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-jade" /> Pagó</span>
-          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-brass" /> Abonó</span>
-          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-coral" /> No pagó</span>
-          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full border-2 border-line" /> Pendiente</span>
-        </div>
+        <Progress className="mt-4" value={list.length ? visited.length / list.length : 0} />
       </Card>
 
       <div className="sticky top-14 z-10 -mx-4 mb-3 flex flex-wrap items-center gap-2 bg-bg/90 px-4 py-2 backdrop-blur-md lg:-mx-8 lg:px-8">
         <Segmented
+          className="w-full sm:w-auto"
           value={filter}
           onChange={setFilter}
           options={[
@@ -189,13 +182,13 @@ function CollectPageInner() {
             { value: "all", label: "Todos" },
           ]}
         />
-        <Button variant="outline" size="md" icon={<Navigation className="size-4" />} loading={optimizing} onClick={optimize} aria-label="Ordenar por cercanía" className="sm:order-last">
-          <span className="hidden sm:inline">Ordenar por cercanía</span>
-        </Button>
-        <div className="relative w-full sm:w-auto sm:min-w-40 sm:flex-1">
+        <div className="relative min-w-0 flex-1 sm:min-w-40">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
           <Input className="h-10 pl-9 text-sm" placeholder="Buscar cliente o barrio" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
+        <Button variant="outline" size="md" icon={<Navigation className="size-4" />} loading={optimizing} onClick={optimize} aria-label="Ordenar por cercanía">
+          <span className="hidden sm:inline">Ordenar por cercanía</span>
+        </Button>
         {customOrder && user?.role !== "collector" && (
           <Button
             variant="ghost"
@@ -294,7 +287,7 @@ function CollectionCard({
   const health = HEALTH_META[state.health];
   const mapsUrl = client.location
     ? `https://www.google.com/maps/dir/?api=1&destination=${client.location.lat},${client.location.lng}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${client.address}, ${client.neighborhood}, ${client.city}`)}`;
+    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(joinParts(client.address, client.neighborhood, client.city))}`;
   const quickAmount = Math.min(loan.installmentAmount, state.balance);
   const visitedTone = status === "paid" ? "border-jade/40" : status === "partial" ? "border-brass/40" : status === "missed" ? "border-coral/40" : "";
 
@@ -313,18 +306,14 @@ function CollectionCard({
           <Link href={`/clients/${client.id}`} className="line-clamp-2 block font-semibold leading-snug break-words hover:underline">
             {fullName(client)}
           </Link>
-          <p className="truncate text-sm text-muted">
-            {client.neighborhood}, {client.address}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {state.health !== "current" && state.health !== "paid" && (
+          {joinParts(client.neighborhood, client.address) && <p className="truncate text-sm text-muted">{joinParts(client.neighborhood, client.address)}</p>}
+          {state.health !== "current" && state.health !== "paid" && (
+            <div className="mt-2">
               <Badge tone={health.tone} dot>
                 {state.overdueCount} {state.overdueCount === 1 ? "cuota atrasada" : "cuotas atrasadas"}
               </Badge>
-            )}
-            {item.score && item.score.score === "red" && <Badge tone="danger">Riesgoso</Badge>}
-            {client.notes && <Badge tone="info">Nota</Badge>}
-          </div>
+            </div>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <p className="text-xs text-muted">Cobrar</p>
@@ -334,6 +323,24 @@ function CollectionCard({
       </div>
 
       {client.notes && status === "pending" && <p className="mx-4 -mt-1 mb-3 rounded-lg bg-sky-soft px-3 py-2 text-xs text-sky">{client.notes}</p>}
+
+      <div className="-mt-1 flex gap-1 px-3 pb-2">
+        {client.phone.trim() && (
+          <>
+            <a href={`tel:${client.phone.replace(/\s/g, "")}`} aria-label={`Llamar a ${fullName(client)}`} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text">
+              <Phone className="size-4" /> Llamar
+            </a>
+            <a href={`https://wa.me/${phoneForWhatsApp(client.phone)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp a ${fullName(client)}`} className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text">
+              <WhatsAppIcon className="size-4" /> WhatsApp
+            </a>
+          </>
+        )}
+        {(client.location || joinParts(client.address, client.neighborhood)) && (
+          <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted hover:bg-surface-2 hover:text-text">
+            <MapPinned className="size-4" /> Cómo llegar
+          </a>
+        )}
+      </div>
 
       {status === "pending" ? (
         <div className="grid grid-cols-[1.5fr_1fr_1fr] gap-2 border-t border-line p-3">
@@ -371,17 +378,6 @@ function CollectionCard({
         </div>
       )}
 
-      <div className="flex border-t border-line text-sm">
-        <a href={`tel:${client.phone.replace(/\s/g, "")}`} className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-muted hover:text-text">
-          <Phone className="size-4" /> Llamar
-        </a>
-        <a href={`https://wa.me/${phoneForWhatsApp(client.phone)}`} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-1.5 border-x border-line py-2.5 text-muted hover:text-text">
-          <WhatsAppIcon className="size-4" /> WhatsApp
-        </a>
-        <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-muted hover:text-text">
-          <MapPinned className="size-4" /> Cómo llegar
-        </a>
-      </div>
     </Card>
   );
 }

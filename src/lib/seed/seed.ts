@@ -317,7 +317,7 @@ export function createSeed(): DbTables {
             clientId: client.id,
             routeId: def.route.id,
             result,
-            note: result === "promise" ? "Dice que paga doble mañana" : result === "not_home" ? "Local cerrado" : "No tiene plata hoy",
+            note: result === "promise" ? "Dice que paga doble mañana" : result === "not_home" ? "Local cerrado" : "No tiene dinero hoy",
             promiseDate: result === "promise" ? addDays(dayKey, 1) : null,
             visitedAt: stamp(dayKey, between(8 * 60, 17 * 60)),
             collectorId,

@@ -5,11 +5,11 @@ import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, UserPlus } from "lucide-react";
 import { useDb } from "@/lib/store/db";
-import { useData, useVisibleRoutes } from "@/lib/hooks";
+import { useData, useSingleRoute, useVisibleRoutes } from "@/lib/hooks";
 import { loanService } from "@/lib/services";
 import { SCORE_META, type LoanTermsInput } from "@/lib/domain/loan-math";
 import type { InterestType, LoanFrequency } from "@/lib/domain/types";
-import { cn, fullName, money } from "@/lib/format";
+import { cn, fullName, money, joinParts } from "@/lib/format";
 import { Avatar, Badge, Button, Card, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { toast, toastError } from "@/components/ui/overlay";
 import { BackLink } from "@/components/ui/BackLink";
@@ -20,6 +20,7 @@ function NewLoanInner() {
   const router = useRouter();
   const org = useDb((s) => s.organization);
   const { t, idx, today } = useData();
+  const single = useSingleRoute();
   const routes = useVisibleRoutes();
   const [clientId, setClientId] = useState(params.get("client") ?? "");
   const [query, setQuery] = useState("");
@@ -71,7 +72,7 @@ function NewLoanInner() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{fullName(client)}</p>
                   <p className="text-sm text-muted">
-                    {client.neighborhood}, {idx.routeById.get(client.routeId)?.name}
+                    {joinParts(client.neighborhood, single ? undefined : idx.routeById.get(client.routeId)?.name) || client.phone}
                   </p>
                 </div>
                 {score && <Badge tone={SCORE_META[score.score].tone}>{SCORE_META[score.score].label}</Badge>}

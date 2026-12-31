@@ -1,0 +1,9 @@
+# Copy to .dev.vars (ignored by git). Server secrets for `pnpm dev`; in production they are Worker secrets.
+# Supabase · Project Settings → API Keys → Secret key
+SUPABASE_SECRET_KEY=sb_secret_xxx
+# Contact for push services (optional)
+VAPID_SUBJECT=mailto:tu-correo@ejemplo.com
+# Created by `pnpm setup:secrets` and `pnpm setup:push`:
+# CRON_SECRET=
+# FILES_SIGNING_KEY=
+# VAPID_PRIVATE_KEY=

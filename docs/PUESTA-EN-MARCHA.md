@@ -1,93 +1,74 @@
 # Cobrix · puesta en marcha de una instalación
 
-Cada prestamista tiene **su propia instalación**: su propio proyecto de Supabase, su propio bucket de fotos y su propio hosting. El código es el mismo para todos; cambian solo las variables de entorno.
+Cada prestamista tiene **su propia instalación**:
+- Base de datos e inicio de sesión: un proyecto de **Supabase**.
+- App: un **Worker de Cloudflare** en su propia cuenta.
+- Fotos privadas (cédulas, prendas): **Workers KV** de esa misma cuenta.
 
-## 1. En tu Mac (una sola vez)
+El código es el mismo para todos; cambian `.env.local`, `.dev.vars`, `wrangler.jsonc` (el id del KV) y los secretos del Worker.
 
-```bash
-cd ~/Desktop/Trabajos/cobrix
-rm -rf node_modules          # venían de yarn
-pnpm install
-cp .env.example .env.local   # y llénalo con los pasos de abajo
-pnpm dev                     # http://localhost:3000
-```
+## Qué va en cada archivo
 
-Sin `NEXT_PUBLIC_SUPABASE_URL`, la app abre en **modo demo**, con datos de ejemplo guardados en el navegador. Ese modo sirve para mostrarle Cobrix a otros prestamistas.
+| Archivo | Qué guarda | ¿Se sube a GitHub? |
+|---|---|---|
+| `.env.local` | Solo valores **públicos** (`NEXT_PUBLIC_*`): URL y publishable key de Supabase, llave pública de notificaciones | No |
+| `.dev.vars` | Secretos para `pnpm dev`: secret key de Supabase, CRON_SECRET, FILES_SIGNING_KEY, VAPID_PRIVATE_KEY | No |
+| Secretos del Worker | Los mismos secretos, para producción (`pnpm setup:secrets`, `pnpm setup:push`) | No (viven en Cloudflare) |
+| `wrangler.jsonc` | Nombre del Worker, id del KV, cron de las 7 a. m. | Sí (no tiene secretos) |
 
-## 2. Supabase (base de datos)
+## 1. Supabase
 
-1. Crea un proyecto nuevo con estos datos:
+1. Crea un proyecto con estos datos:
    - Región: **East US (North Virginia)**.
    - Plan: Free.
    - Contraseña de la base: guárdala en tu gestor de contraseñas.
-2. **Authentication → Sign In / Providers**: desactiva *Allow new users to sign up*. Nadie se puede registrar solo; los usuarios los crea el dueño desde la app.
-3. **Project Settings → API Keys**: copia el Project URL, la *publishable key* y la *secret key* en `.env.local`.
-4. Sube las tablas:
+2. En **Authentication → Sign In / Providers**, desactiva *Allow new users to sign up*.
+3. En **Authentication → URL Configuration**, pon como *Site URL* `https://cobrix.<subdominio>.workers.dev`.
+4. Copia el Project URL y la publishable key en `.env.local`, y la secret key en `.dev.vars`.
+5. Crea las tablas:
    ```bash
-   brew install supabase/tap/supabase
    supabase login
-   supabase link --project-ref <ref-del-proyecto>
+   supabase link --project-ref <ref>
    supabase db push
    ```
-   Esto crea todas las tablas, las reglas de seguridad (RLS) y una ruta inicial llamada "Ruta principal".
-5. **Authentication → Users → Add user**: crea el usuario del prestamista con su correo y contraseña. **El primer usuario queda como dueño automáticamente.** Los cobradores se crean después desde la app, en *Rutas y cobradores*.
-6. Revisa **Advisors → Security** en Supabase: no debería aparecer ninguna alerta.
+6. En **Authentication → Users → Add user**, marca *Auto Confirm User*. El primer usuario queda como **dueño**. Su nombre se cambia en **Table Editor → profiles → name**.
 
-### ¿Por qué es seguro?
-- La *publishable key* es pública a propósito. La cerradura real son las reglas RLS: sin iniciar sesión no se puede leer ni escribir nada.
-- Un usuario desactivado deja de ver todo al instante.
-- Un cobrador solo ve los clientes, préstamos y pagos de **su** ruta.
-- Los pagos y los préstamos **nunca se borran**: se anulan con un motivo y quedan en la auditoría.
-- La *secret key* solo vive en el servidor y se usa para crear usuarios y enviar notificaciones.
+Ya no hace falta `pg_cron` ni `pg_net`: el aviso de las 7 a. m. lo dispara Cloudflare.
 
-## 3. Cloudflare R2 (fotos de cédulas y prendas)
-
-1. Crea una cuenta de Cloudflare para este cliente y activa R2.
-2. Crea el bucket `cobrix-files` sin acceso público y sin dominio. Las fotos se ven con enlaces firmados que vencen en 10 minutos.
-3. En **Manage API tokens**, crea un token *Object Read & Write* solo para ese bucket y copia sus datos en `.env.local`.
-4. En el bucket, ve a **Settings → CORS policy** y pega esta regla, cambiando el dominio por el de la app:
-   ```json
-   [{ "AllowedOrigins": ["http://localhost:3000", "https://TU-DOMINIO"], "AllowedMethods": ["PUT", "GET"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
-   ```
-
-Las fotos se comprimen en el celular (WebP, máximo 1600 px) antes de subirse, así que pesan poco aunque el cliente use datos móviles.
-
-## 4. Notificaciones al celular
-
-1. Genera las llaves con `pnpm vapid`: la *Public Key* va en `NEXT_PUBLIC_VAPID_PUBLIC_KEY` y la *Private Key* en `VAPID_PRIVATE_KEY`.
-2. Crea `CRON_SECRET` con `openssl rand -hex 32`.
-3. En Supabase, en **Database → Extensions**, activa `pg_cron` y `pg_net`. Luego, en el **SQL Editor**, programa el aviso diario de las 7:00 a. m. de Colombia (12:00 UTC):
-   ```sql
-   select cron.schedule(
-     'cobrix-aviso-diario',
-     '0 12 * * *',
-     $$ select net.http_get(
-          url := 'https://TU-DOMINIO/api/cron/daily',
-          headers := jsonb_build_object('Authorization', 'Bearer TU_CRON_SECRET')
-        ) $$
-   );
-   ```
-4. **En el iPhone** primero hay que agregar Cobrix a la pantalla de inicio: en Safari, **Compartir → Agregar a inicio**. Después se abre la app desde ese ícono y se toca **Notificaciones → Activar**. Necesita iOS 16.4 o más.
-
-## 5. Pasar las libretas
-
-En la app, ve a **Pasar libretas**, descarga la plantilla, llénala con una fila por cada préstamo activo y súbela. Cobrix revisa cada fila antes de guardar y crea los clientes, las rutas y los préstamos con lo que ya pagaron.
-
-Lo que ya estaba pagado entra como **"pago de apertura"**. Así el saldo queda bien, pero no se cuenta como plata recogida hoy.
-
-## 6. Sin internet
-
-La app guarda todo en el celular primero y lo sube cuando vuelve la señal. Arriba se ve el estado: *Sin internet · 3 por subir*, *Subiendo* o *Actualizando*. Si alguien intenta cerrar sesión con cambios sin subir, la app no lo deja hasta que se sincronicen.
-
-## 7. Hosting
-
-- **Prueba rápida**: Vercel. Conecta el repo, pon las variables de entorno y usa `main` como rama de producción.
-- **Producción por cliente**: Cloudflare. Vercel Hobby no permite uso comercial, así que antes de pasar cada cliente a Cloudflare hay que confirmar que Next 16 funciona bien ahí.
-
-## Comprobaciones
+## 2. Cloudflare (desde la carpeta del proyecto)
 
 ```bash
-pnpm lint        # TypeScript sin errores
-pnpm test:math   # motor de cálculo de préstamos
-pnpm build
+pnpm wrangler whoami                                # debe mostrar la cuenta del prestamista
+pnpm wrangler kv namespace create cobrix-files      # copia el "id" en wrangler.jsonc (FILES_KV)
+pnpm run deploy                                     # 1.ª publicación: crea el Worker "cobrix"
+pnpm setup:secrets                                  # sube SUPABASE_SECRET_KEY, CRON_SECRET, FILES_SIGNING_KEY
+pnpm setup:push                                     # llaves de notificaciones
+pnpm run deploy                                     # 2.ª publicación: ya con la llave pública
+```
+
+La app queda en `https://cobrix.<subdominio>.workers.dev`.
+
+## 3. Comprobaciones
+
+- Ingresa con el usuario dueño y crea un cliente con foto de cédula: la foto debe verse.
+- En el iPhone, agrega Cobrix a la pantalla de inicio (Safari → Compartir → Agregar a inicio), ábrela desde ese ícono y activa **Notificaciones**.
+- En el panel de Cloudflare, en **Workers & Pages → cobrix → Settings → Trigger events**, debe aparecer el cron `0 12 * * *`.
+
+## Cambiar las fotos a R2 más adelante
+
+Si la cuenta agrega tarjeta y activa R2:
+1. Crea el bucket: `pnpm wrangler r2 bucket create cobrix-files`.
+2. En `wrangler.jsonc`, quita el comentario de `r2_buckets`.
+3. Publica con `pnpm run deploy`.
+
+Las fotos nuevas irán a R2 y las anteriores se siguen leyendo desde KV.
+
+## Comandos útiles
+
+```bash
+pnpm dev          # local, con copias locales del KV (no toca la cuenta)
+pnpm lint         # TypeScript
+pnpm test:math    # motor de préstamos
+pnpm preview      # la app corriendo en el motor de Cloudflare, en tu Mac
+pnpm wrangler tail cobrix   # ver los logs del Worker en vivo
 ```

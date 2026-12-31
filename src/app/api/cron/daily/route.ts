@@ -1,4 +1,5 @@
-import * as webpush from "web-push";
+import { buildPushRequest } from "@/lib/server/webpush";
+import { secret } from "@/lib/server/cf";
 import { adminClient, errorResponse, HttpError } from "@/lib/server/supabase";
 import { fromRow, PULL_ORDER, settingsToOrganization, TABLE_NAME } from "@/lib/sync/mapping";
 import { emptyTables, type DbTables } from "@/lib/store/tables";
@@ -14,7 +15,7 @@ function bogotaToday() {
 }
 
 async function loadTables(): Promise<DbTables> {
-  const db = adminClient();
+  const db = await adminClient();
   const t = emptyTables();
   for (const key of PULL_ORDER) {
     if (key === "audit") continue;
@@ -38,13 +39,18 @@ async function loadTables(): Promise<DbTables> {
  */
 export async function GET(req: Request) {
   try {
-    const secret = process.env.CRON_SECRET;
-    if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) throw new HttpError(401, "No autorizado");
-    const { NEXT_PUBLIC_VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: priv, VAPID_SUBJECT: subject } = process.env;
-    if (!pub || !priv) throw new HttpError(500, "Faltan las llaves VAPID");
-    webpush.setVapidDetails(subject || "mailto:soporte@cobrix.app", pub, priv);
+    const cronSecret = await secret("CRON_SECRET");
+    if (!cronSecret || req.headers.get("authorization") !== `Bearer ${cronSecret}`) throw new HttpError(401, "No autorizado");
+    const [priv, subject] = await Promise.all([secret("VAPID_PRIVATE_KEY"), secret("VAPID_SUBJECT")]);
+    if (!priv) throw new HttpError(500, "Falta el secreto VAPID_PRIVATE_KEY");
+    let privateJwk: JsonWebKey;
+    try {
+      privateJwk = JSON.parse(priv);
+    } catch {
+      throw new HttpError(500, "VAPID_PRIVATE_KEY debe ser la llave JWK que crea `pnpm setup:push`");
+    }
 
-    const db = adminClient();
+    const db = await adminClient();
     const { data: subs, error } = await db.from("push_subscriptions").select("*");
     if (error) throw error;
     if (!subs?.length) return Response.json({ sent: 0 });
@@ -67,15 +73,21 @@ export async function GET(req: Request) {
       const extra = [overdue && `${overdue} en mora`, promises && `${promises} promesas para hoy`].filter(Boolean).join(" · ");
       const body = [due[0]?.body ?? items[0].body, extra].filter(Boolean).join("\n");
       try {
-        await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          JSON.stringify({ title, body, url: due[0]?.href ?? "/notifications" }),
-          { TTL: 6 * 3600, urgency: "normal" },
-        );
-        sent++;
+        const push = await buildPushRequest({
+          subscription: { endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth },
+          payload: { title, body, url: due[0]?.href ?? "/notifications" },
+          privateJwk,
+          subject: subject || "mailto:soporte@cobrix.app",
+          ttl: 6 * 3600,
+          urgency: "normal",
+          topic: "cobrix-daily",
+        });
+        const res = await fetch(push.endpoint, { method: "POST", headers: push.headers, body: push.body as BodyInit });
+        if (res.ok) sent++;
+        else if (res.status === 404 || res.status === 410) gone.push(sub.id); // the phone uninstalled the app or revoked permission
+        else console.error("Push rechazado", res.status, await res.text());
       } catch (e) {
-        const status = (e as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) gone.push(sub.id); // the phone uninstalled the app or revoked permission
+        console.error("Push falló", e);
       }
     }
     if (gone.length) await db.from("push_subscriptions").delete().in("id", gone);

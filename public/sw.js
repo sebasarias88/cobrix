@@ -1,5 +1,5 @@
 /* Cobrix service worker: offline shell + notifications. */
-const VERSION = "cobrix-v2";
+const VERSION = "cobrix-v6";
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGES_CACHE = `${VERSION}-pages`;
 

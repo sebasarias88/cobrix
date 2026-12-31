@@ -78,13 +78,15 @@ export default function SettingsPage() {
             onChange={(v) => sessionService.setTheme(v)}
             className="w-full"
             options={[
-              { value: "system", label: <span className="flex items-center justify-center gap-1.5"><SunMoon className="size-4 shrink-0" /> Automático</span> },
-              { value: "light", label: <span className="flex items-center justify-center gap-1.5"><Sun className="size-4 shrink-0" /> Claro</span> },
-              { value: "dark", label: <span className="flex items-center justify-center gap-1.5"><Moon className="size-4 shrink-0" /> Oscuro</span> },
+              { value: "system", label: <span className="flex items-center justify-center gap-1.5"><SunMoon className="size-4 shrink-0 max-[379px]:hidden" /> Automático</span> },
+              { value: "light", label: <span className="flex items-center justify-center gap-1.5"><Sun className="size-4 shrink-0 max-[379px]:hidden" /> Claro</span> },
+              { value: "dark", label: <span className="flex items-center justify-center gap-1.5"><Moon className="size-4 shrink-0 max-[379px]:hidden" /> Oscuro</span> },
             ]}
           />
         </div>
       </Card>
+
+      {!IS_DEMO && <PasswordCard />}
 
       {manage && (
         <>
@@ -107,7 +109,7 @@ export default function SettingsPage() {
                   className="w-full"
                   value={form.defaultInterestType}
                   onChange={(v) => set("defaultInterestType", v)}
-                  options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].label }))}
+                  options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].short }))}
                 />
               </Field>
               <Field label="Interés (%)" hint={INTEREST_TYPE_META[form.defaultInterestType].rateHint}><Input type="number" value={form.defaultInterestRate} onChange={(e) => set("defaultInterestRate", Number(e.target.value))} /></Field>
@@ -146,7 +148,7 @@ export default function SettingsPage() {
             </div>
           </Card>
 
-          <div className={cn("sticky bottom-20 z-10 flex justify-end transition-opacity lg:bottom-4", dirty ? "opacity-100" : "pointer-events-none opacity-0")}>
+          <div className={cn("pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4 transition-opacity lg:bottom-6 lg:left-auto lg:justify-end lg:px-8", dirty ? "opacity-100 [&>*]:pointer-events-auto" : "opacity-0")}>
             <Button size="lg" loading={busy} onClick={save} className="shadow-lg">Guardar cambios</Button>
           </div>
 
@@ -221,5 +223,53 @@ export default function SettingsPage() {
         <p className="text-sm text-muted">Tu sesión se mantiene.</p>
       </Sheet>
     </div>
+  );
+}
+
+function PasswordCard() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [busy, setBusy] = useState(false);
+  const mismatch = repeat.length > 0 && next !== repeat;
+  const ready = current.length > 0 && next.length >= 8 && next === repeat;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    try {
+      await sessionService.changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setRepeat("");
+      toast("Contraseña cambiada");
+    } catch (err) {
+      toastError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader title="Tu contraseña" subtitle="Cámbiala cuando quieras. La sesión sigue abierta en este celular." />
+      <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
+        <Field label="Contraseña actual">
+          <Input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Nueva contraseña" hint="Mínimo 8 caracteres">
+            <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+          </Field>
+          <Field label="Repite la nueva" error={mismatch ? "No coinciden" : undefined}>
+            <Input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+          </Field>
+        </div>
+        <Button type="submit" loading={busy} disabled={!ready} className="w-full sm:w-auto">
+          Cambiar contraseña
+        </Button>
+      </form>
+    </Card>
   );
 }

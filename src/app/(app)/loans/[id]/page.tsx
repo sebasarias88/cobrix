@@ -6,13 +6,13 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Ban, FileDown, HandCoins, RefreshCcw, Link2, Skull } from "lucide-react";
 import { useDb } from "@/lib/store/db";
-import { useCurrentUser, useData } from "@/lib/hooks";
+import { useCurrentUser, useData, useSingleRoute } from "@/lib/hooks";
 import { computeLoanState, FREQUENCY_LABEL, HEALTH_META, INTEREST_TYPE_META, LATE_FEE_LABEL, quoteLoan, type LoanTermsInput } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
 import { holidayOn } from "@/lib/domain/calendar";
 import { loanService, paymentService } from "@/lib/services";
 import type { Payment, PaymentMethod } from "@/lib/domain/types";
-import { cn, day, fullName, money, pct } from "@/lib/format";
+import { cn, day, fullName, money, pct, plural } from "@/lib/format";
 import { Badge, Button, Card, CardHeader, EmptyState, KeyValue, Progress, Segmented } from "@/components/ui/primitives";
 import { MoneyInput, ReasonDialog, Sheet, toast, toastError } from "@/components/ui/overlay";
 import { BackLink } from "@/components/ui/BackLink";
@@ -26,6 +26,7 @@ function LoanDetailInner() {
   const params = useSearchParams();
   const router = useRouter();
   const { idx, today } = useData();
+  const single = useSingleRoute();
   const org = useDb((s) => s.organization);
   const user = useCurrentUser();
   const [tab, setTab] = useState<"plan" | "payments">("plan");
@@ -43,6 +44,7 @@ function LoanDetailInner() {
   const client = loan ? idx.clientById.get(loan.clientId) : undefined;
   const payments = useMemo(() => (loan ? idx.paymentsByLoan.get(loan.id) ?? [] : []), [idx, loan]);
 
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     if (params.get("renew") === "1" && loan?.status === "active") setRenewOpen(true);
   }, [params, loan?.status]);
@@ -57,6 +59,11 @@ function LoanDetailInner() {
       return { ...s, covered, status };
     });
   }, [loan, state, today]);
+
+  // Long plans (24 daily installments) show only what is still to be paid; the rest is one tap away.
+  const paidRows = rows.filter((r) => r.status === "paid").length;
+  const pendingRows = rows.filter((r) => r.status !== "paid");
+  const visibleRows = showAll || rows.length <= 8 ? rows : pendingRows.slice(0, 6);
 
   if (!loan || !state || !client) return <EmptyState title="Préstamo no encontrado" action={<Link href="/loans"><Button>Ver préstamos</Button></Link>} />;
 
@@ -76,7 +83,7 @@ function LoanDetailInner() {
             <Badge tone={meta.tone} dot>{meta.label}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted">
-            <Link href={`/clients/${client.id}`} className="font-semibold text-text hover:underline">{fullName(client)}</Link>, {route?.name}, desembolsado el {day(loan.startDate)}
+            <Link href={`/clients/${client.id}`} className="font-semibold text-text hover:underline">{fullName(client)}</Link>{!single && route ? `, ${route.name}` : ""}, prestado el {day(loan.startDate)}
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -135,7 +142,7 @@ function LoanDetailInner() {
             </div>
             {state.overdueCount > 0 && loan.status === "active" && (
               <div className={cn("mt-4 rounded-xl p-3 text-sm", state.health === "default" ? "bg-coral-soft text-coral" : "bg-brass-soft text-brass")}>
-                Debe <b>{money(state.arrears)}</b> en {state.overdueCount} {state.overdueCount === 1 ? "cuota vencida" : "cuotas vencidas"}, {state.daysLate} días de atraso.
+                Debe <b>{money(state.arrears)}</b> en {state.overdueCount} {state.overdueCount === 1 ? "cuota vencida" : "cuotas vencidas"}, {plural(state.daysLate, "día", "días")} de atraso.
               </div>
             )}
             {state.lateFeeDue > 0 && loan.status === "active" && (
@@ -165,7 +172,14 @@ function LoanDetailInner() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {rows.map((r) => {
+                  {!showAll && rows.length > 8 && paidRows > 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-2.5 text-sm text-muted">
+                        <span className="font-semibold text-jade">{plural(paidRows, "cuota pagada", "cuotas pagadas")}</span> de {loan.installmentsCount}
+                      </td>
+                    </tr>
+                  )}
+                  {visibleRows.map((r) => {
                     const h = holidayOn(r.dueDate);
                     return (
                       <tr key={r.number} className={cn(r.status === "today" && "bg-jade-soft/40")}>
@@ -187,6 +201,11 @@ function LoanDetailInner() {
                   })}
                 </tbody>
               </table>
+              {visibleRows.length < rows.length || showAll ? (
+                <button type="button" onClick={() => setShowAll((v) => !v)} className="w-full border-t border-line py-3 text-sm font-semibold text-jade">
+                  {showAll ? "Ver menos" : `Ver las ${loan.installmentsCount} cuotas`}
+                </button>
+              ) : null}
             </Card>
           ) : (
             <Card className="px-4 sm:px-5">
@@ -338,12 +357,11 @@ function RenewSheet({ open, onClose, loanId }: { open: boolean; onClose: () => v
   const router = useRouter();
   const loan = idx.loanById.get(loanId)!;
   const payments = idx.paymentsByLoan.get(loanId) ?? [];
-  const balance = computeLoanState(loan, payments, today).balance;
-  const score = idx.scores.get(loan.clientId);
-  const suggested = Math.max(
-    Math.ceil((loan.principal + (score?.score === "green" ? 200_000 : 0)) / 50_000) * 50_000,
-    Math.ceil((balance + 100_000) / 50_000) * 50_000,
-  );
+  const current = computeLoanState(loan, payments, today);
+  const balance = current.balance;
+  // Lenders usually renew for the same amount: the client keeps what is left of the old loan inside the
+  // new one and receives the difference in cash. If they owe more than that, start just above the debt.
+  const suggested = balance > loan.principal ? Math.ceil(balance / 50_000) * 50_000 : loan.principal;
   const [terms, setTerms] = useState<LoanTermsInput>(() => ({
     principal: Math.max(suggested, balance),
     interestType: loan.interestType ?? "flat",
@@ -372,7 +390,7 @@ function RenewSheet({ open, onClose, loanId }: { open: boolean; onClose: () => v
       onClose={onClose}
       size="lg"
       title={`Renovar ${loan.code}`}
-      description="El saldo pendiente se descuenta del nuevo préstamo y el préstamo actual queda cerrado."
+      description="Lo que le falta pagar se descuenta del nuevo préstamo; le entregas solo la diferencia y el préstamo actual queda cerrado."
       footer={
         <Button
           size="xl"
@@ -397,20 +415,35 @@ function RenewSheet({ open, onClose, loanId }: { open: boolean; onClose: () => v
         </Button>
       }
     >
-      <div className="mb-4 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-surface-2 p-2.5">
-          <p className="text-xs text-muted">Nuevo préstamo</p>
-          <p className="amount font-bold">{money(terms.principal)}</p>
+      <dl className="mb-4 divide-y divide-line rounded-2xl border border-line text-sm">
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+          <dt className="text-muted">Préstamo actual</dt>
+          <dd className="amount text-right">
+            {money(loan.principal)} <span className="text-muted">→ {money(loan.totalAmount)}</span>
+          </dd>
         </div>
-        <div className="rounded-xl bg-surface-2 p-2.5">
-          <p className="text-xs text-muted">Saldo que se cruza</p>
-          <p className="amount font-bold">{money(balance)}</p>
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+          <dt className="text-muted">
+            Ya pagó <span className="text-faint">({plural(current.installmentsCovered, "cuota", "cuotas")} de {loan.installmentsCount})</span>
+          </dt>
+          <dd className="amount text-right">{money(current.paid)}</dd>
         </div>
-        <div className="rounded-xl bg-jade-soft p-2.5">
-          <p className="text-xs text-jade-strong">Efectivo a entregar</p>
-          <p className="amount font-bold text-jade-strong">{money(Math.max(0, cash))}</p>
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+          <dt className="text-muted">Le falta (se descuenta)</dt>
+          <dd className="amount text-right font-semibold text-coral">− {money(balance)}</dd>
         </div>
-      </div>
+        <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+          <dt className="text-muted">Nuevo préstamo</dt>
+          <dd className="amount text-right font-semibold">{money(terms.principal)}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-3 rounded-b-2xl bg-jade-soft px-4 py-3">
+          <dt className="font-semibold text-jade-strong">Efectivo a entregar</dt>
+          <dd className="amount text-right text-lg font-bold text-jade-strong">{money(Math.max(0, cash))}</dd>
+        </div>
+      </dl>
+      {terms.principal < balance && (
+        <p className="-mt-2 mb-4 text-sm text-coral">El nuevo préstamo debe ser de al menos {money(balance)}, que es lo que le falta pagar.</p>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <LoanTermsEditor terms={terms} onChange={setTerms} minPrincipal={balance} />
         <QuotePanel quote={quote} principal={terms.principal} frequency={terms.frequency} />

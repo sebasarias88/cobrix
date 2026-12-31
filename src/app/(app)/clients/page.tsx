@@ -6,7 +6,7 @@ import { ChevronRight, Search, UserPlus, Users } from "lucide-react";
 import { useCurrentUser, useData, useVisibleRoutes } from "@/lib/hooks";
 import { HEALTH_META, SCORE_META } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
-import { cn, fullName, money } from "@/lib/format";
+import { cn, fullName, money, plural, joinParts } from "@/lib/format";
 import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, Segmented, Select } from "@/components/ui/primitives";
 
 type Filter = "all" | "current" | "late" | "none" | "blocked";
@@ -100,13 +100,13 @@ export default function ClientsPage() {
         <Segmented
           value={filter}
           onChange={setFilter}
-          options={[
+          options={([
             { value: "all", label: `Todos ${counts.all}` },
             { value: "current", label: `Al día ${counts.current}` },
             { value: "late", label: `Atrasados ${counts.late}` },
             { value: "none", label: `Sin préstamo ${counts.none}` },
             { value: "blocked", label: `Bloqueados ${counts.blocked}` },
-          ]}
+          ] as { value: Filter; label: string }[]).filter((o) => o.value === filter || (o.value !== "blocked" && o.value !== "none") || counts[o.value as "none" | "blocked"] > 0)}
         />
       </div>
 
@@ -123,7 +123,7 @@ export default function ClientsPage() {
                   {client.blocked && <Badge tone="danger">Bloqueado</Badge>}
                 </p>
                 <p className="truncate text-sm text-muted">
-                  {client.neighborhood}, {route?.name}
+                  {joinParts(client.neighborhood, routes.length > 1 ? route?.name : undefined) || client.phone || "Sin dirección"}
                 </p>
               </div>
               <div className="hidden sm:block">{score && <Badge tone={SCORE_META[score.score].tone} dot>{SCORE_META[score.score].label}</Badge>}</div>
@@ -132,7 +132,7 @@ export default function ClientsPage() {
                   <>
                     <p className="amount font-bold whitespace-nowrap">{money(state.balance)}</p>
                     <p className={cn("text-xs whitespace-nowrap", state.health === "current" ? "text-faint" : state.health === "late" ? "text-brass" : "text-coral")}>
-                      {state.health === "current" ? `${loan.code}, al día` : `${HEALTH_META[state.health].label}, ${state.overdueCount} cuotas`}
+                      {state.health === "current" ? `${loan.code}, al día` : `${HEALTH_META[state.health].label}, ${plural(state.overdueCount, "cuota", "cuotas")}`}
                     </p>
                   </>
                 ) : (

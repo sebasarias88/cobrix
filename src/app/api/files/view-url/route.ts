@@ -1,5 +1,5 @@
 import { errorResponse, HttpError, requireStaff, userClient } from "@/lib/server/supabase";
-import { FILE_KEY, presign } from "@/lib/server/r2";
+import { FILE_KEY, signedUrl } from "@/lib/server/files";
 
 /**
  * A 10-minute link to see one private photo. The file must belong to a client this person can see
@@ -16,8 +16,7 @@ export async function GET(req: Request) {
       db.from("collaterals").select("id").contains("photos", [key]).limit(1),
     ]);
     if (!files.data?.length && !collaterals.data?.length) throw new HttpError(404, "Archivo no encontrado");
-    const url = await presign(key, "GET", 600);
-    return Response.json({ url }, { headers: { "cache-control": "private, no-store" } });
+    return Response.json({ url: await signedUrl(key) }, { headers: { "cache-control": "private, no-store" } });
   } catch (err) {
     return errorResponse(err);
   }
