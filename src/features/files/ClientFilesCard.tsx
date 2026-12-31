@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useDb } from "@/lib/store/db";
 import { clientFileService, CLIENT_FILE_LABEL } from "@/lib/services";
 import type { ClientFileKind } from "@/lib/domain/types";
-import { Card, CardHeader } from "@/components/ui/primitives";
+import { Camera } from "lucide-react";
+import { Button, Card, CardHeader } from "@/components/ui/primitives";
 import { toast } from "@/components/ui/overlay";
 import { AddPhotoButton, PhotoThumb, PhotoViewer } from "./Photos";
 
@@ -15,10 +16,25 @@ export function ClientFilesCard({ clientId, canEdit }: { clientId: string; canEd
   const all = useDb((s) => s.clientFiles);
   const files = all.filter((f) => f.clientId === clientId);
   const [viewer, setViewer] = useState<string | null>(null);
+  // With nothing saved yet, six empty slots are just noise: show one button until the person wants them.
+  const [open, setOpen] = useState(false);
+  const showSlots = files.length > 0 || open;
 
   return (
     <Card>
-      <CardHeader title="Documentos y fotos" subtitle="Solo los ve tu equipo; se guardan de forma privada" />
+      <CardHeader
+        title="Documentos y fotos"
+        subtitle={showSlots ? "Solo los ve tu equipo; se guardan de forma privada" : "Cédula, fotos de la casa o el negocio, pagaré"}
+        action={
+          !showSlots && canEdit ? (
+            <Button size="sm" variant="secondary" icon={<Camera className="size-4" />} onClick={() => setOpen(true)}>
+              Agregar
+            </Button>
+          ) : undefined
+        }
+      />
+      {!showSlots && <div className="pb-2" />}
+      {showSlots && (
       <div className="grid grid-cols-3 gap-3 p-4 sm:px-5">
         {SLOTS.map((kind) => {
           const existing = files.filter((f) => f.kind === kind).at(-1);
@@ -43,6 +59,7 @@ export function ClientFilesCard({ clientId, canEdit }: { clientId: string; canEd
           );
         })}
       </div>
+      )}
       <PhotoViewer url={viewer} onClose={() => setViewer(null)} />
     </Card>
   );

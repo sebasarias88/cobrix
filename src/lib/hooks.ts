@@ -83,3 +83,12 @@ export function useNotifications() {
     return { items, unread: items.filter((n) => !n.read).length };
   }, [t, idx, today, user, read]);
 }
+
+/**
+ * True when the business works with a single route (the usual case for one lender collecting alone):
+ * route pickers, per-route breakdowns and route names add nothing then, so screens hide them.
+ */
+export function useSingleRoute() {
+  const routes = useDb((s) => s.routes);
+  return useMemo(() => routes.filter((r) => r.active).length <= 1, [routes]);
+}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Ban, Landmark, MapPinned, Pencil, Phone, RefreshCcw, ShieldCheck, UserRound } from "lucide-react";
-import { useCurrentUser, useData } from "@/lib/hooks";
+import { useCurrentUser, useData, useSingleRoute } from "@/lib/hooks";
 import { SCORE_META } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
 import { clientService } from "@/lib/services";
@@ -24,6 +24,7 @@ type Tab = "summary" | "loans" | "payments" | "visits";
 export default function ClientDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { t, idx } = useData();
+  const single = useSingleRoute();
   const user = useCurrentUser();
   const [tab, setTab] = useState<Tab>("summary");
 
@@ -57,7 +58,7 @@ export default function ClientDetailPage() {
             ) || "Sin cédula ni ocupación"}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {route && (
+            {route && !single && (
               <Badge>
                 <span className="size-2 rounded-full" style={{ background: route.color }} /> {route.name}
               </Badge>

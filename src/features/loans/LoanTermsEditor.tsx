@@ -1,8 +1,9 @@
 "use client";
 
 import { CountUp, Fit } from "@/components/ui/motion";
-import { useMemo } from "react";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { AlertTriangle, CheckCircle2, ChevronDown } from "lucide-react";
 import { useDb } from "@/lib/store/db";
 import { FREQUENCY_LABEL, FREQUENCY_UNIT, INTEREST_TYPE_META, LATE_FEE_LABEL, quoteLoan, type LoanQuote, type LoanTermsInput } from "@/lib/domain/loan-math";
 import { holidayOn } from "@/lib/domain/calendar";
@@ -16,7 +17,6 @@ export const PRESETS: { label: string; interestType: InterestType; frequency: Lo
   { label: "Diario, 24 cuotas, 20%", interestType: "flat", frequency: "daily", installmentsCount: 24, interestRate: 20 },
   { label: "Quincenal, 2 cuotas, 20%", interestType: "flat", frequency: "biweekly", installmentsCount: 2, interestRate: 20 },
   { label: "Mensual, 1 cuota, 20%", interestType: "flat", frequency: "monthly", installmentsCount: 1, interestRate: 20 },
-  { label: "Solo intereses, 10% mensual", interestType: "interest_only", frequency: "monthly", installmentsCount: 3, interestRate: 10 },
 ];
 
 /** Starting terms for a new loan, from the business defaults. */
@@ -50,37 +50,20 @@ export function useQuote(terms: LoanTermsInput): LoanQuote {
 
 export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: LoanTermsInput; onChange: (t: LoanTermsInput) => void; minPrincipal?: number }) {
   const set = <K extends keyof LoanTermsInput>(k: K, v: LoanTermsInput[K]) => onChange({ ...terms, [k]: v });
+  // The everyday fields stay in sight; the rarely changed ones live under "Más opciones".
+  const [more, setMore] = useState(() => terms.interestType !== "flat" || (terms.lateFeeMode ?? "none") !== "none");
+  const skipped = [terms.skipSaturdays && "sábados", terms.skipSundays && "domingos", terms.skipHolidays && "festivos"].filter(Boolean) as string[];
+  const summary = [
+    INTEREST_TYPE_META[terms.interestType].label,
+    skipped.length ? `no cobra ${skipped.join(skipped.length > 1 ? ", " : "").replace(/, ([^,]*)$/, " ni $1")}` : "cobra todos los días",
+    (terms.lateFeeMode ?? "none") === "none" ? "sin recargo por mora" : "con recargo por mora",
+  ].join(" · ");
+
   return (
     <div className="space-y-4">
       <Field label="Monto a prestar" error={minPrincipal > 0 && terms.principal < minPrincipal ? `Debe cubrir el saldo pendiente de ${money(minPrincipal)}` : null}>
         <MoneyInput value={terms.principal} onChange={(v) => set("principal", v)} large />
-        <QuickAmounts amounts={[200_000, 300_000, 500_000, 1_000_000, 2_000_000].map((v) => ({ label: v >= 1_000_000 ? `$${v / 1_000_000} M` : `$${v / 1000} mil`, value: v }))} onPick={(v) => set("principal", v)} />
-      </Field>
-      <div>
-        <span className="mb-1.5 block text-sm font-medium text-muted">Planes frecuentes</span>
-        <div className="flex flex-wrap gap-2">
-          {PRESETS.map((p) => {
-            const active = p.interestType === terms.interestType && p.frequency === terms.frequency && p.installmentsCount === terms.installmentsCount && p.interestRate === terms.interestRate;
-            return (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => onChange({ ...terms, interestType: p.interestType, frequency: p.frequency, installmentsCount: p.installmentsCount, interestRate: p.interestRate })}
-                className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", active ? "border-jade bg-jade-soft text-jade-strong" : "border-line text-muted hover:text-text")}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <Field label="Cómo cobra el interés" hint={INTEREST_TYPE_META[terms.interestType].rateHint}>
-        <Segmented
-          className="w-full"
-          value={terms.interestType}
-          onChange={(v) => set("interestType", v)}
-          options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].short }))}
-        />
+        <QuickAmounts amounts={[200_000, 300_000, 500_000, 1_000_000].map((v) => ({ label: v >= 1_000_000 ? `$${v / 1_000_000} M` : `$${v / 1000} mil`, value: v }))} onPick={(v) => set("principal", v)} />
       </Field>
       <Field label="Frecuencia de pago">
         <Segmented
@@ -98,20 +81,70 @@ export function LoanTermsEditor({ terms, onChange, minPrincipal = 0 }: { terms: 
           <Input inputMode="numeric" type="number" min={1} max={365} value={terms.installmentsCount} onChange={(e) => set("installmentsCount", Math.max(1, Math.min(365, Math.round(Number(e.target.value)))))} />
         </Field>
       </div>
-      <Field label="Fecha de desembolso">
+      <Field label="Fecha del préstamo">
         <DateField value={terms.startDate} onChange={(v) => set("startDate", v)} />
       </Field>
-      <div className="divide-y divide-line rounded-xl border border-line px-3">
-        <Switch checked={terms.skipSundays} onChange={(v) => set("skipSundays", v)} label="No cobrar domingos" description="Las cuotas que caen en domingo pasan al lunes" />
-        <Switch checked={terms.skipSaturdays} onChange={(v) => set("skipSaturdays", v)} label="No cobrar sábados" description="Las cuotas que caen en sábado pasan al siguiente día de cobro" />
-        <Switch checked={terms.skipHolidays} onChange={(v) => set("skipHolidays", v)} label="No cobrar festivos" description="Festivos de Colombia calculados automáticamente" />
+
+      <div className="rounded-xl border border-line">
+        <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more} className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left">
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">Más opciones</span>
+            {!more && <span className="block text-xs text-faint">{summary}</span>}
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", more && "rotate-180")} aria-hidden="true" />
+        </button>
+        <AnimatePresence initial={false}>
+          {more && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="space-y-4 border-t border-line p-3.5">
+                <div>
+                  <span className="mb-1.5 block text-sm font-medium text-muted">Planes frecuentes</span>
+                  <div className="flex flex-wrap gap-2">
+                    {PRESETS.map((p) => {
+                      const active = p.interestType === terms.interestType && p.frequency === terms.frequency && p.installmentsCount === terms.installmentsCount && p.interestRate === terms.interestRate;
+                      return (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => onChange({ ...terms, interestType: p.interestType, frequency: p.frequency, installmentsCount: p.installmentsCount, interestRate: p.interestRate })}
+                          className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold", active ? "border-jade bg-jade-soft text-jade-strong" : "border-line text-muted hover:text-text")}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <Field label="Cómo cobra el interés" hint={INTEREST_TYPE_META[terms.interestType].rateHint}>
+                  <Segmented
+                    className="w-full"
+                    value={terms.interestType}
+                    onChange={(v) => set("interestType", v)}
+                    options={(Object.keys(INTEREST_TYPE_META) as InterestType[]).map((t) => ({ value: t, label: INTEREST_TYPE_META[t].short }))}
+                  />
+                </Field>
+                <div className="divide-y divide-line rounded-xl border border-line px-3">
+                  <Switch checked={terms.skipSundays} onChange={(v) => set("skipSundays", v)} label="No cobrar domingos" />
+                  <Switch checked={terms.skipSaturdays} onChange={(v) => set("skipSaturdays", v)} label="No cobrar sábados" />
+                  <Switch checked={terms.skipHolidays} onChange={(v) => set("skipHolidays", v)} label="No cobrar festivos" />
+                </div>
+                <LateFeeEditor
+                  mode={terms.lateFeeMode ?? "none"}
+                  value={terms.lateFeeValue ?? 0}
+                  graceDays={terms.graceDays ?? 0}
+                  onChange={(p) => onChange({ ...terms, ...p })}
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-      <LateFeeEditor
-        mode={terms.lateFeeMode ?? "none"}
-        value={terms.lateFeeValue ?? 0}
-        graceDays={terms.graceDays ?? 0}
-        onChange={(p) => onChange({ ...terms, ...p })}
-      />
     </div>
   );
 }

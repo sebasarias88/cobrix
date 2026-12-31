@@ -6,7 +6,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Ban, FileDown, HandCoins, RefreshCcw, Link2, Skull } from "lucide-react";
 import { useDb } from "@/lib/store/db";
-import { useCurrentUser, useData } from "@/lib/hooks";
+import { useCurrentUser, useData, useSingleRoute } from "@/lib/hooks";
 import { computeLoanState, FREQUENCY_LABEL, HEALTH_META, INTEREST_TYPE_META, LATE_FEE_LABEL, quoteLoan, type LoanTermsInput } from "@/lib/domain/loan-math";
 import { can } from "@/lib/domain/permissions";
 import { holidayOn } from "@/lib/domain/calendar";
@@ -26,6 +26,7 @@ function LoanDetailInner() {
   const params = useSearchParams();
   const router = useRouter();
   const { idx, today } = useData();
+  const single = useSingleRoute();
   const org = useDb((s) => s.organization);
   const user = useCurrentUser();
   const [tab, setTab] = useState<"plan" | "payments">("plan");
@@ -43,6 +44,7 @@ function LoanDetailInner() {
   const client = loan ? idx.clientById.get(loan.clientId) : undefined;
   const payments = useMemo(() => (loan ? idx.paymentsByLoan.get(loan.id) ?? [] : []), [idx, loan]);
 
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     if (params.get("renew") === "1" && loan?.status === "active") setRenewOpen(true);
   }, [params, loan?.status]);
@@ -57,6 +59,11 @@ function LoanDetailInner() {
       return { ...s, covered, status };
     });
   }, [loan, state, today]);
+
+  // Long plans (24 daily installments) show only what is still to be paid; the rest is one tap away.
+  const paidRows = rows.filter((r) => r.status === "paid").length;
+  const pendingRows = rows.filter((r) => r.status !== "paid");
+  const visibleRows = showAll || rows.length <= 8 ? rows : pendingRows.slice(0, 6);
 
   if (!loan || !state || !client) return <EmptyState title="Préstamo no encontrado" action={<Link href="/loans"><Button>Ver préstamos</Button></Link>} />;
 
@@ -76,7 +83,7 @@ function LoanDetailInner() {
             <Badge tone={meta.tone} dot>{meta.label}</Badge>
           </div>
           <p className="mt-1 text-sm text-muted">
-            <Link href={`/clients/${client.id}`} className="font-semibold text-text hover:underline">{fullName(client)}</Link>, {route?.name}, desembolsado el {day(loan.startDate)}
+            <Link href={`/clients/${client.id}`} className="font-semibold text-text hover:underline">{fullName(client)}</Link>{!single && route ? `, ${route.name}` : ""}, prestado el {day(loan.startDate)}
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -165,7 +172,14 @@ function LoanDetailInner() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {rows.map((r) => {
+                  {!showAll && rows.length > 8 && paidRows > 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-2.5 text-sm text-muted">
+                        <span className="font-semibold text-jade">{plural(paidRows, "cuota pagada", "cuotas pagadas")}</span> de {loan.installmentsCount}
+                      </td>
+                    </tr>
+                  )}
+                  {visibleRows.map((r) => {
                     const h = holidayOn(r.dueDate);
                     return (
                       <tr key={r.number} className={cn(r.status === "today" && "bg-jade-soft/40")}>
@@ -187,6 +201,11 @@ function LoanDetailInner() {
                   })}
                 </tbody>
               </table>
+              {visibleRows.length < rows.length || showAll ? (
+                <button type="button" onClick={() => setShowAll((v) => !v)} className="w-full border-t border-line py-3 text-sm font-semibold text-jade">
+                  {showAll ? "Ver menos" : `Ver las ${loan.installmentsCount} cuotas`}
+                </button>
+              ) : null}
             </Card>
           ) : (
             <Card className="px-4 sm:px-5">

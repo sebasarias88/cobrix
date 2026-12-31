@@ -117,7 +117,7 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
       </Card>
 
       <Card className="space-y-4 p-4 sm:p-5">
-        <h2 className="font-display font-semibold">Dirección y ruta</h2>
+        <h2 className="font-display font-semibold">{routes.length > 1 ? "Dirección y ruta" : "Dirección"}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Dirección (opcional)" error={errors.address}>
             <Input value={form.address} onChange={(e) => set("address", e.target.value)} placeholder="Calle 10 # 5-20" />
@@ -128,15 +128,17 @@ export function ClientForm({ client, onSaved }: { client?: Client; onSaved?: (c:
           <Field label="Ciudad (opcional)">
             <Input value={form.city} onChange={(e) => set("city", e.target.value)} />
           </Field>
-          <Field label="Ruta de cobro" error={errors.routeId}>
-            <Select value={form.routeId} onChange={(e) => set("routeId", e.target.value)}>
-              {routes.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {routes.length > 1 && (
+            <Field label="Ruta de cobro" error={errors.routeId}>
+              <Select value={form.routeId} onChange={(e) => set("routeId", e.target.value)}>
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
         </div>
         <div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

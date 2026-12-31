@@ -3,18 +3,17 @@
 import { CountUp, Fit } from "@/components/ui/motion";
 import Link from "next/link";
 import { useMemo } from "react";
-import { AlertTriangle, ArrowUpRight, Calculator, HandCoins, Landmark, RefreshCcw, UserPlus } from "lucide-react";
-import { useCurrentUser, useData } from "@/lib/hooks";
+import { AlertTriangle, HandCoins, RefreshCcw } from "lucide-react";
+import { useCurrentUser, useData, useSingleRoute } from "@/lib/hooks";
 import { useDb } from "@/lib/store/db";
 import { addDays, diffDays, dateKeyOf } from "@/lib/domain/calendar";
-import { collectionList, isCollectableDay, dailySeries, loansEndingSoon, periodMetrics, portfolioSummary, routesProgress, topDebtors, bucketSeries } from "@/lib/domain/analytics";
+import { isCollectableDay, dailySeries, loansEndingSoon, periodMetrics, portfolioSummary, routesProgress, topDebtors, bucketSeries } from "@/lib/domain/analytics";
 import { SCORE_META } from "@/lib/domain/loan-math";
 import { demoService } from "@/lib/services";
 import { cn, dayLong, fullName, money, moneyShort, pct, plural } from "@/lib/format";
 import { Avatar, Badge, Button, Card, CardHeader, Progress } from "@/components/ui/primitives";
 import { BarsChart, Legend, type SeriesDef } from "@/components/ui/charts";
 import { toast } from "@/components/ui/overlay";
-import { RouteRibbon, type StopStatus } from "@/features/collect/RouteRibbon";
 
 function greeting() {
   const h = new Date().getHours();
@@ -30,6 +29,7 @@ export default function DashboardPage() {
   const { t, idx, today } = useData();
   const user = useCurrentUser();
   const seededAt = useDb((s) => s.seededAt);
+  const single = useSingleRoute();
 
   // On Sundays/holidays without collection, show how the last working day ended.
   const refDay = useMemo(() => {
@@ -41,10 +41,7 @@ export default function DashboardPage() {
 
   const data = useMemo(() => {
     const monthStart = `${today.slice(0, 8)}01`;
-    const progress = routesProgress(t, idx, refDay).map((p) => ({
-      ...p,
-      stops: collectionList(t, idx, refDay, p.route.id).map<StopStatus>((i) => (i.status === "paid" ? "paid" : i.status === "partial" ? "partial" : i.status === "missed" ? "missed" : "pending")),
-    }));
+    const progress = routesProgress(t, idx, refDay);
     return {
       summary: portfolioSummary(t, idx),
       month: periodMetrics(t, idx, monthStart, today),
@@ -60,6 +57,8 @@ export default function DashboardPage() {
   const staleDays = seededAt ? diffDays(today, dateKeyOf(seededAt)) : 0;
   const expectedToday = progress.reduce((s, p) => s + p.expected, 0);
   const collectedToday = progress.reduce((s, p) => s + p.collected, 0);
+  const doneToday = progress.reduce((s, p) => s + p.done, 0);
+  const totalToday = progress.reduce((s, p) => s + p.total, 0);
 
   return (
     <div className="stagger space-y-5">
@@ -96,23 +95,34 @@ export default function DashboardPage() {
             <Button variant="outline" icon={<HandCoins className="size-4" />}>{isToday ? "Ver cobro del día" : "Ver caja de ese día"}</Button>
           </Link>
         </div>
-        <div className="mt-6 space-y-5">
-          {progress.map((p) => (
-            <Link key={p.route.id} href={isToday ? `/collect?route=${p.route.id}` : `/cash?route=${p.route.id}&date=${refDay}`} className="block rounded-xl transition-colors hover:bg-surface-2/50">
-              <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="size-2.5 shrink-0 rounded-full" style={{ background: p.route.color }} />
-                  <span className="truncate font-semibold">{p.route.name}</span>
-                  <span className="hidden truncate text-muted sm:inline">{p.collector?.name}</span>
-                </span>
-                <span className="shrink-0 text-muted">
-                  <span className="amount font-semibold text-text">{moneyShort(p.collected)}</span> · {p.done}/{p.total}
-                </span>
-              </div>
-              {p.stops.length ? <RouteRibbon stops={p.stops} animate live={isToday} /> : <p className="py-2 text-xs text-faint">Sin cobros programados hoy</p>}
-            </Link>
-          ))}
-        </div>
+        {single ? (
+          <div className="mt-5">
+            <div className="mb-1.5 flex items-center justify-between text-sm text-muted">
+              <span>Clientes visitados</span>
+              <span className="amount font-semibold text-text">
+                {doneToday}/{totalToday}
+              </span>
+            </div>
+            <Progress value={totalToday ? doneToday / totalToday : 0} />
+          </div>
+        ) : (
+          <div className="mt-5 space-y-4">
+            {progress.map((p) => (
+              <Link key={p.route.id} href={isToday ? `/collect?route=${p.route.id}` : `/cash?route=${p.route.id}&date=${refDay}`} className="block">
+                <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="size-2.5 shrink-0 rounded-full" style={{ background: p.route.color }} />
+                    <span className="truncate font-semibold">{p.route.name}</span>
+                  </span>
+                  <span className="shrink-0 text-muted">
+                    <span className="amount font-semibold text-text">{moneyShort(p.collected)}</span> · {p.done}/{p.total}
+                  </span>
+                </div>
+                <Progress value={p.total ? p.done / p.total : 0} />
+              </Link>
+            ))}
+          </div>
+        )}
       </Card>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -127,48 +137,23 @@ export default function DashboardPage() {
         />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
-        <Card>
-          <CardHeader title="Recaudado vs. prestado" subtitle="Últimos 21 días" action={<Legend series={SERIES} />} />
-          <div className="px-2 pt-3 pb-3 sm:px-4">
-            <BarsChart data={data.series} series={SERIES} />
+      <Card className="px-4 py-4 sm:px-5">
+        <p className="mb-2 text-sm text-muted">Este mes</p>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div>
+            <p className="amount text-lg font-bold">{month.newLoans}</p>
+            <p className="text-xs text-muted">nuevos</p>
           </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Acciones rápidas" />
-          <div className="grid grid-cols-2 gap-2 p-4 sm:p-5">
-            {[
-              { href: "/loans/new", label: "Nuevo préstamo", icon: Landmark },
-              { href: "/clients/new", label: "Nuevo cliente", icon: UserPlus },
-              { href: "/simulator", label: "Simulador", icon: Calculator },
-              { href: "/reports", label: "Reportes", icon: ArrowUpRight },
-            ].map((a) => (
-              <Link key={a.href} href={a.href} className="flex flex-col gap-3 rounded-xl border border-line p-3.5 text-sm font-semibold transition-colors hover:border-jade">
-                <a.icon className="size-5 text-jade" />
-                {a.label}
-              </Link>
-            ))}
+          <div>
+            <p className="amount text-lg font-bold">{month.renewals}</p>
+            <p className="text-xs text-muted">renovaciones</p>
           </div>
-          <div className="border-t border-line px-4 py-4 sm:px-5">
-            <p className="mb-2 text-sm text-muted">Este mes</p>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              <div>
-                <p className="amount text-lg font-bold">{month.newLoans}</p>
-                <p className="text-xs text-muted">nuevos</p>
-              </div>
-              <div>
-                <p className="amount text-lg font-bold">{month.renewals}</p>
-                <p className="text-xs text-muted">renovaciones</p>
-              </div>
-              <div>
-                <p className="amount text-lg font-bold">{moneyShort(month.disbursed)}</p>
-                <p className="text-xs text-muted">prestado</p>
-              </div>
-            </div>
+          <div>
+            <p className="amount text-lg font-bold">{moneyShort(month.disbursed)}</p>
+            <p className="text-xs text-muted">prestado</p>
           </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
@@ -218,6 +203,14 @@ export default function DashboardPage() {
           </div>
         </Card>
       </div>
+
+      {/* Detail for the desktop; on the phone it lives in Reports. */}
+      <Card className="hidden lg:block">
+        <CardHeader title="Recaudado vs. prestado" subtitle="Últimos 21 días" action={<Legend series={SERIES} />} />
+        <div className="px-2 pt-3 pb-3 sm:px-4">
+          <BarsChart data={data.series} series={SERIES} />
+        </div>
+      </Card>
     </div>
   );
 }

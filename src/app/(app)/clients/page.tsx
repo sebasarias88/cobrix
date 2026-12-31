@@ -100,13 +100,13 @@ export default function ClientsPage() {
         <Segmented
           value={filter}
           onChange={setFilter}
-          options={[
+          options={([
             { value: "all", label: `Todos ${counts.all}` },
             { value: "current", label: `Al día ${counts.current}` },
             { value: "late", label: `Atrasados ${counts.late}` },
             { value: "none", label: `Sin préstamo ${counts.none}` },
             { value: "blocked", label: `Bloqueados ${counts.blocked}` },
-          ]}
+          ] as { value: Filter; label: string }[]).filter((o) => o.value === filter || (o.value !== "blocked" && o.value !== "none") || counts[o.value as "none" | "blocked"] > 0)}
         />
       </div>
 
@@ -123,7 +123,7 @@ export default function ClientsPage() {
                   {client.blocked && <Badge tone="danger">Bloqueado</Badge>}
                 </p>
                 <p className="truncate text-sm text-muted">
-                  {joinParts(client.neighborhood, route?.name)}
+                  {joinParts(client.neighborhood, routes.length > 1 ? route?.name : undefined) || client.phone || "Sin dirección"}
                 </p>
               </div>
               <div className="hidden sm:block">{score && <Badge tone={SCORE_META[score.score].tone} dot>{SCORE_META[score.score].label}</Badge>}</div>
